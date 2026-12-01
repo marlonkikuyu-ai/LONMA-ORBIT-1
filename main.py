@@ -264,7 +264,7 @@ def follow_friend(data: dict):
     me = data.get("phone"); target = data.get("target_phone")
     if not me or not target or me == target:
         return {"ok": False}
-            cur = conn.cursor()
+    cur = conn.cursor()
     cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
     exists = cur.fetchone()
     if exists:
