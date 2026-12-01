@@ -274,7 +274,7 @@ def follow_friend(data: dict):
         cur.execute("INSERT INTO community_follows VALUES (?,?)", (me, target))
         following = True
     conn.commit()
-  return {"ok": True, "following": following}
+    return {"ok": True, "following": following}
 
 @app.post("/api/friends/request")
 def friend_request(data: dict):
