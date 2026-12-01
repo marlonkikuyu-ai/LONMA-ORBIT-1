@@ -242,7 +242,7 @@ async def callback(request: Request):
         return {"ResultCode": 0, "ResultDesc": "Accepted"}
 @app.get("/api/community/posts")
 def get_posts(phone: str = ""):
-    conn = conn = sqlite3.connect(DB_PATH)(DB)
+       conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
     cur.execute("SELECT id, phone AS author, phone, text, image, likes, reposts, created FROM community_posts ORDER BY id DESC LIMIT 50")
@@ -274,8 +274,9 @@ def follow_friend(data: dict):
         cur.execute("INSERT INTO community_follows VALUES (?,?)", (me, target))
         following = True
     conn.commit()
-    return {"ok": True, "following": following}
-        @app.post("/api/friends/request")
+  return {"ok": True, "following": following}
+
+@app.post("/api/friends/request")
 def friend_request(data: dict):
     me = data.get("phone"); target = data.get("target_phone")
     if not me or not target or me == target:
