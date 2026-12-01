@@ -1161,3 +1161,39 @@ try:
             HTML = COMMUNITY_BTN + HTML
 except Exception as e:
     print("Community btn inject failed:", e)
+    @app.get("/track/{order_id}")
+def track_order(order_id: int):
+    cur.execute("SELECT id, status, total FROM orders WHERE id=?", (order_id,))
+    row = cur.fetchone()
+    if not row:
+        return HTMLResponse("<h2>Order not found</h2><p>Check your order number on WhatsApp 254707780807</p>")
+    
+    steps = ["Received", "Packed", "Rider Left", "Delivered"]
+    status = row[1] or "Received"
+    current = steps.index(status) if status in steps else 0
+    
+    html = ""
+    for i, s in enumerate(steps):
+        done = "✅" if i <= current else "⬜"
+        html += f"<div style='font-size:20px; margin:10px;'>{done} {s}</div>"
+    
+    return HTMLResponse(f"""
+    <div style='font-family:sans-serif; padding:20px; text-align:center;'>
+    <h2>LONMA ORBIT</h2>
+    <h3>Order #{row[0]}</h3>
+    <p>Total: KES {row[2]}</p>
+    {html}
+    <br>
+    <a href='https://wa.me/254707780807?text=Hi LONMA, my order {row[0]} status is {status}' style='background:#25D366; color:white; padding:12px 20px; border-radius:10px; text-decoration:none;'>Ask on WhatsApp</a>
+    </div>
+    """)
+
+@app.post("/admin/update-status")
+def update_status(order_id: int, status: str):
+    cur.execute("UPDATE orders SET status=? WHERE id=?", (status, order_id))
+    conn.commit()
+    cur.execute("SELECT phone FROM orders WHERE id=?", (order_id,))
+    r = cur.fetchone()
+    phone = r[0] if r else ""
+    msg = f"Hi! Your LONMA ORBIT Order #{order_id} is now: {status}. Track it: https://lonma-orbit.onrender.com/track/{order_id}"
+    return {"ok": True, "whatsapp_link": f"https://wa.me/{phone}?text={msg}"}
