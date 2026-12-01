@@ -65,6 +65,14 @@ def root():
 def home():
     return HTMLResponse(HTML)
 
+@app.get("/track/{order_no}")
+def track_page(order_no: str):
+    return HTMLResponse(HTML)
+
+@app.get("/track")
+def track_page2():
+    return HTMLResponse(HTML)
+
 @app.get("/index.html")
 def index_html():
     return HTMLResponse(HTML)
