@@ -254,17 +254,6 @@ try:
     conn.execute("CREATE TABLE IF NOT EXISTS community_follows (follower TEXT, following TEXT, UNIQUE(follower, following))")
     conn.execute("CREATE TABLE IF NOT EXISTS friend_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, receiver TEXT, status TEXT DEFAULT 'pending', created TEXT, UNIQUE(sender, receiver))")
     conn.commit()
-        cur = conn.cursor()
-    cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
-    exists = cur.fetchone()
-    if exists:
-        cur.execute("DELETE FROM community_follows WHERE follower=? AND following=?", (me, target))
-        following = False
-    else:
-        cur.execute("INSERT INTO community_follows VALUES (?,?)", (me, target))
-        following = True
-    conn.commit()
-    return {"ok": True, "following": following}
 except Exception as e:
     print("follows table:", e)
 
@@ -275,6 +264,17 @@ def follow_friend(data: dict):
     me = data.get("phone"); target = data.get("target_phone")
     if not me or not target or me == target:
         return {"ok": False}
+            cur = conn.cursor()
+    cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
+    exists = cur.fetchone()
+    if exists:
+        cur.execute("DELETE FROM community_follows WHERE follower=? AND following=?", (me, target))
+        following = False
+    else:
+        cur.execute("INSERT INTO community_follows VALUES (?,?)", (me, target))
+        following = True
+    conn.commit()
+    return {"ok": True, "following": following}
         @app.post("/api/friends/request")
 def friend_request(data: dict):
     me = data.get("phone"); target = data.get("target_phone")
