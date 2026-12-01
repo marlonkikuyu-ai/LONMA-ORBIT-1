@@ -1161,7 +1161,7 @@ try:
             HTML = COMMUNITY_BTN + HTML
 except Exception as e:
     print("Community btn inject failed:", e)
-    @app.get("/track/{order_id}")
+@app.get("/track/{order_id}")
 def track_order(order_id: int):
     cur.execute("SELECT id, status, total FROM orders WHERE id=?", (order_id,))
     row = cur.fetchone()
