@@ -304,7 +304,7 @@ def friend_requests_list(phone: str = ""):
     cur.execute("SELECT sender, created FROM friend_requests WHERE receiver=? AND status='pending'", (phone,))
     return [{"sender": r[0], "created": r[1]} for r in cur.fetchall()]
 
-@app.post("/api/friends/request")   <-- YOUR NEW CODE STARTS HERE
+@app.post("/api/friends/request")
 def friend_request(data: dict):
     ...
     
