@@ -252,6 +252,8 @@ def get_posts(phone: str = ""):
     # Follows stored in DB so they survive redeploy
 try:
     conn.execute("CREATE TABLE IF NOT EXISTS community_follows (follower TEXT, following TEXT, UNIQUE(follower, following))")
+    conn.execute("CREATE TABLE IF NOT EXISTS friend_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, receiver TEXT, status TEXT DEFAULT 'pending', created TEXT, UNIQUE(sender, receiver))")
+conn.commit()
     conn.commit()
 except Exception as e:
     print("follows table:", e)
@@ -263,6 +265,38 @@ def follow_friend(data: dict):
     me = data.get("phone"); target = data.get("target_phone")
     if not me or not target or me == target:
         return {"ok": False}
+        @app.post("/api/friends/request")
+def friend_request(data: dict):
+    me = data.get("phone"); target = data.get("target_phone")
+    if not me or not target or me == target:
+        return {"ok": False}
+    cur = conn.cursor()
+    cur.execute("INSERT OR IGNORE INTO friend_requests (sender, receiver, created) VALUES (?,?,?)", (me, target, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
+    conn.commit()
+    return {"ok": True, "status": "pending"}
+
+@app.post("/api/friends/respond")
+def friend_respond(data: dict):
+    cur = conn.cursor()
+    if data.get("action") == "accept":
+        cur.execute("UPDATE friend_requests SET status='accepted' WHERE sender=? AND receiver=?", (data.get("sender"), data.get("phone")))
+        cur.execute("INSERT OR IGNORE INTO community_follows VALUES (?,?)", (data.get("phone"), data.get("sender")))
+        cur.execute("INSERT OR IGNORE INTO community_follows VALUES (?,?)", (data.get("sender"), data.get("phone")))
+    else:
+        cur.execute("UPDATE friend_requests SET status='declined' WHERE sender=? AND receiver=?", (data.get("sender"), data.get("phone")))
+    conn.commit()
+    return {"ok": True}
+
+@app.get("/api/friends/requests")
+def friend_requests_list(phone: str = ""):
+    cur = conn.cursor()
+    cur.execute("SELECT sender, created FROM friend_requests WHERE receiver=? AND status='pending'", (phone,))
+    return [{"sender": r[0], "created": r[1]} for r in cur.fetchall()]
+
+@app.post("/api/friends/request")   <-- YOUR NEW CODE STARTS HERE
+def friend_request(data: dict):
+    ...
+    
     cur = conn.cursor()
     cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
     if cur.fetchone():
