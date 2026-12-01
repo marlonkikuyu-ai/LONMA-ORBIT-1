@@ -253,8 +253,18 @@ def get_posts(phone: str = ""):
 try:
     conn.execute("CREATE TABLE IF NOT EXISTS community_follows (follower TEXT, following TEXT, UNIQUE(follower, following))")
     conn.execute("CREATE TABLE IF NOT EXISTS friend_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, receiver TEXT, status TEXT DEFAULT 'pending', created TEXT, UNIQUE(sender, receiver))")
-conn.commit()
     conn.commit()
+        cur = conn.cursor()
+    cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
+    exists = cur.fetchone()
+    if exists:
+        cur.execute("DELETE FROM community_follows WHERE follower=? AND following=?", (me, target))
+        following = False
+    else:
+        cur.execute("INSERT INTO community_follows VALUES (?,?)", (me, target))
+        following = True
+    conn.commit()
+    return {"ok": True, "following": following}
 except Exception as e:
     print("follows table:", e)
 
