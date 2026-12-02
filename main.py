@@ -1207,7 +1207,7 @@ async function login(){let phone=document.getElementById('lp').value.trim(),pass
 function logout(){localStorage.removeItem('lonma_user');document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';show('products');}
 document.getElementById('area')?.addEventListener('change',renderCart);
 applyAppear(); loadHealth(); loadP();updateCount();loadCustomerDashboard();
-let cPosts=[];
+cPosts=[];
 async function loadCommunity(){
   try{ let r=await fetch('/api/community/posts?phone='); cPosts=await r.json(); }
   catch(e){ cPosts=[]; }
