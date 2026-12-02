@@ -910,7 +910,7 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 <option value="photos">Photo</option>
 <option value="videos">Video</option>
 </select>
-<button class="btn" onclick="addCommunityPost()" style="width:100%">Post to Community</button>
+<button class="btn" onclick="async function loadCommunity(){   try{     let r = await fetch('/api/community/posts?phone=');     cPosts = await r.json();   }catch(e){ cPosts = []; }   renderCommunity(); } function showCTab(t){   ['posts','reposts','photos','live','videos'].forEach(x=>{     document.getElementById('ctab-'+x).style.display = (x===t?'block':'none');   });   renderCommunity(); } async function addCommunityPost(){   let text=document.getElementById('cText').value.trim();   let media=document.getElementById('cMedia').value.trim();   let type=document.getElementById('cType').value;   if(!text && !media) return alert('Write something or paste a link first');   let r = await fetch('/api/community/posts',{     method:'POST',     headers:{'Content-Type':'application/json'},     body:JSON.stringify({text,media,type,phone:''})   });   if(!r.ok) return alert('Could not post. Try again.');   document.getElementById('cText').value='';   document.getElementById('cMedia').value='';   await loadCommunity();   showCTab(type); } function renderCommunity(){   ['posts','reposts','photos','videos'].forEach(type=>{     let box=document.getElementById('ctab-'+type);     let list=(cPosts||[]).filter(p=>(p.type||'posts')===type);     if(!list.length){ box.innerHTML='<div class="card" style="display:block">No '+type+' yet. Be the first to post!</div>'; return; }     box.innerHTML=list.map(p=>`       <div class="card" style="display:block">         <small>${p.time||p.created_at||''} • ${p.phone||''}</small>         <p>${p.text||p.content||''}</p>         ${p.media||p.image ? (type==='videos' ? `<video src="${p.media||p.image}" controls style="width:100%"></video>` : `<img src="${p.media||p.image}" style="width:100%;border-radius:10px">`) : ''}         <button class="btn" onclick="repostCommunity('${p.id||''}')">🔁 Repost</button>       </div>`).join('');   }); } async function repostCommunity(id){   await fetch('/api/community/posts',{     method:'POST',     headers:{'Content-Type':'application/json'},     body:JSON.stringify({repost_id:id,type:'reposts',phone:''})   });   await loadCommunity(); showCTab('reposts'); } function startLive(){   let link=document.getElementById('liveLink').value.trim();   if(!link) return alert('Paste a live link first');   document.getElementById('liveBox').innerHTML=`<iframe src="${link}" style="width:100%;height:300px;border:0;border-radius:10px" allowfullscreen></iframe>`; } async function goLiveCamera(){   try{     let stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});     let v=document.getElementById('liveVideo');     v.srcObject=stream; v.style.display='block';   }catch(e){ alert('Allow camera to go live.'); } } // load when community opens let _oldShow = show; show = function(id){ _oldShow(id); if(id==='community2') loadCommunity(); }()" style="width:100%">Post to Community</button>
 </div>
 
 <div id="ctab-posts"></div>
@@ -1207,6 +1207,52 @@ async function login(){let phone=document.getElementById('lp').value.trim(),pass
 function logout(){localStorage.removeItem('lonma_user');document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';show('products');}
 document.getElementById('area')?.addEventListener('change',renderCart);
 applyAppear(); loadHealth(); loadP();updateCount();loadCustomerDashboard();
+let cPosts=[];
+async function loadCommunity(){
+  try{ let r=await fetch('/api/community/posts?phone='); cPosts=await r.json(); }
+  catch(e){ cPosts=[]; }
+  renderCommunity();
+}
+function showCTab(t){
+  ['posts','reposts','photos','live','videos'].forEach(x=>{
+    document.getElementById('ctab-'+x).style.display=(x===t?'block':'none');
+  });
+  renderCommunity();
+}
+async function addCommunityPost(){
+  let text=document.getElementById('cText').value.trim();
+  let media=document.getElementById('cMedia').value.trim();
+  let type=document.getElementById('cType').value;
+  if(!text && !media) return alert('Write something or paste a link first');
+  let r=await fetch('/api/community/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,media,type,phone:''})});
+  if(!r.ok) return alert('Could not post. Try again.');
+  document.getElementById('cText').value=''; document.getElementById('cMedia').value='';
+  await loadCommunity(); showCTab(type);
+}
+function renderCommunity(){
+  ['posts','reposts','photos','videos'].forEach(type=>{
+    let box=document.getElementById('ctab-'+type);
+    if(!box) return;
+    let list=(cPosts||[]).filter(p=>(p.type||'posts')===type);
+    if(!list.length){ box.innerHTML='<div class="card" style="display:block">No '+type+' yet. Be the first to post!</div>'; return; }
+    box.innerHTML=list.map(p=>`<div class="card" style="display:block"><small>${p.time||p.created_at||''}</small><p>${p.text||p.content||''}</p>${p.media||p.image?(type==='videos'?`<video src="${p.media||p.image}" controls style="width:100%"></video>`:`<img src="${p.media||p.image}" style="width:100%;border-radius:10px">`):''}<button class="btn" onclick="repostCommunity('${p.id||''}')">🔁 Repost</button></div>`).join('');
+  });
+}
+async function repostCommunity(id){
+  await fetch('/api/community/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repost_id:id,type:'reposts',phone:''})});
+  await loadCommunity(); showCTab('reposts');
+}
+function startLive(){
+  let link=document.getElementById('liveLink').value.trim();
+  if(!link) return alert('Paste a live link first');
+  document.getElementById('liveBox').innerHTML=`<iframe src="${link}" style="width:100%;height:300px;border:0;border-radius:10px" allowfullscreen></iframe>`;
+}
+async function goLiveCamera(){
+  try{ let s=await navigator.mediaDevices.getUserMedia({video:true,audio:true}); let v=document.getElementById('liveVideo'); v.srcObject=s; v.style.display='block'; }
+  catch(e){ alert('Allow camera to go live.'); }
+}
+let _oldShow2 = show;
+show = function(id){ _oldShow2(id); if(id==='community2') loadCommunity(); }
 </script></body></html>
 <script>setInterval(()=>{let t=document.querySelector('textarea[placeholder*="Share deals"]');if(!t||document.getElementById('commActions'))return;let d=document.createElement('div');d.id='commActions';d.innerHTML='<button onclick="alert(\'Live coming\')" style="background:#FEE2E2;color:#DC2626;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🔴 Live Video</button> <button onclick="document.getElementById(\'commPhoto\').click()" style="background:#E0F2FE;color:#0369A1;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🖼️ Photo</button> <button onclick="let n=prompt(\'Friend name:\');if(n)alert(\'Friends with \'+n)" style="background:#FEF3C7;color:#92400E;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">👥 Add Friends</button><input type=file id=commPhoto hidden accept=image/*>';t.parentNode.insertBefore(d,t.nextSibling)},1000)</script>
 """
