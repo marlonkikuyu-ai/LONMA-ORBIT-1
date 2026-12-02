@@ -711,6 +711,15 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 .appear-opt{display:flex;gap:10px;flex-wrap:wrap}.appear-card{flex:1;min-width:90px;border:2px solid var(--line);border-radius:14px;padding:14px 8px;text-align:center;cursor:pointer;background:var(--card)}.appear-card.active{border-color:var(--teal);background:#F0F9FB}.color-dot{width:32px;height:32px;border-radius:50%;margin:0 auto;border:2px solid #fff;box-shadow:0 0 0 1px #E2E8F0;cursor:pointer}.color-dot.active{box-shadow:0 0 0 3px var(--teal)}
 .toggle{width:52px;height:28px;border-radius:20px;background:#E2E8F0;position:relative;cursor:pointer;transition:.3s;flex-shrink:0}.toggle.on{background:var(--teal)}.toggle::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.3s}.toggle.on::after{left:27px}
 .prod-badge{font-size:10px;font-weight:800;padding:4px 8px;border-radius:20px;background:#FEF3C7;color:#92400E}
+/* --- PRO BOTTOM NAV OVERRIDE --- */
+.bottom{background:#fff !important;border-top:1px solid #EEF2F7 !important;box-shadow:0 -8px 24px rgba(15,23,42,.08) !important;padding:10px 0 calc(10px + env(safe-area-inset-bottom)) !important}
+.bottom div{color:#94A3B8 !important;font-weight:700 !important;display:flex !important;flex-direction:column !important;align-items:center !important;gap:2px !important;transition:.3s !important}
+.bottom div span{font-size:22px !important;transition:.3s !important}
+.bottom div.active{color:#0F7A4A !important;transform:translateY(-3px) !important}
+.bottom div.active span{transform:scale(1.25) !important}
+.promo-ticker{position:fixed;bottom:62px;left:0;right:0;background:#0F3D2E;color:#fff;overflow:hidden;white-space:nowrap;z-index:999;height:26px;display:flex;align-items:center}
+.ticker-track{display:inline-flex;gap:28px;animation:scrollX 18s linear infinite;font-size:11px;font-weight:700}
+@keyframes scrollX{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
 </style></head><body>
 <div class="nav"><div class="nav-top"><div class="logo" onclick="logoPress()"><img src="/logo.png" alt="LONMA"><b>LONMA ORBIT<small>ONLINE SUPERMARKET</small></b></div><div class="header-actions"><div class="pill" onclick="show('appearance')" style="font-size:16px">◐</div><div class="pill" onclick="show('wishlist')">Saved <span id="wishCount">0</span></div><div class="pill pill-dark" onclick="show('cart')">CART <span id="cartCount" class="cart-num" style="display:none">0</span></div></div></div><div class="search-wrap"><div class="search-box"><span class="burger" onclick="openMenu()">MENU</span><input id="searchInput" placeholder="Search Diva, Detrex, Sawa..." oninput="filterProducts()"></div></div><div class="cat-chips"><div class="chip active" onclick="filterCat('All',this)">All</div><div class="chip" onclick="filterCat('Soaps',this)">Soaps</div><div class="chip" onclick="filterCat('Lotions',this)">Lotions</div><div class="chip" onclick="filterCat('Pomades',this)">Pomades</div><div class="chip" onclick="filterCat('Cooking Oils',this)">Oils</div></div></div>
 <div class="wa" onclick="openWA()">CHAT WITH US</div>
@@ -931,6 +940,7 @@ async function login(){let phone=document.getElementById('lp').value.trim(),pass
 function logout(){localStorage.removeItem('lonma_user');document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';}
 document.getElementById('area')?.addEventListener('change',renderCart);
 applyAppear(); loadHealth(); loadP();updateCount();loadCustomerDashboard();
+<div class="promo-ticker"><div class="ticker-track"><span>🚚 Free Delivery over KSh 5,000</span><span>• LONMA10 = 10% OFF •</span><span>100% Genuine</span><span>• M-Pesa Accepted •</span><span>⭐ 4.9 Rated</span></div></div>
 </script></body></html>
 <script>setInterval(()=>{let t=document.querySelector('textarea[placeholder*="Share deals"]');if(!t||document.getElementById('commActions'))return;let d=document.createElement('div');d.id='commActions';d.innerHTML='<button onclick="alert(\'Live coming\')" style="background:#FEE2E2;color:#DC2626;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🔴 Live Video</button> <button onclick="document.getElementById(\'commPhoto\').click()" style="background:#E0F2FE;color:#0369A1;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🖼️ Photo</button> <button onclick="let n=prompt(\'Friend name:\');if(n)alert(\'Friends with \'+n)" style="background:#FEF3C7;color:#92400E;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">👥 Add Friends</button><input type=file id=commPhoto hidden accept=image/*>';t.parentNode.insertBefore(d,t.nextSibling)},1000)</script>
 """
