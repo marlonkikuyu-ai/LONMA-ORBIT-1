@@ -245,7 +245,6 @@ async def callback(request: Request):
 def get_posts(phone: str = ""):
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-   cur.execute("SELECT id, phone AS author, phone, content, '' AS image, likes, 0 AS reposts, '' AS created FROM community_posts ORDER BY id DESC LIMIT 50")
     cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]
     text_col = next((c for c in ["text", "content", "body", "message", "post"] if c in cols), None)
     if text_col is None:
@@ -257,7 +256,8 @@ def get_posts(phone: str = ""):
     cur.execute(f"SELECT id, phone AS author, phone, {text_col} AS text, {image_col}, {likes_col}, {reposts_col}, {created_col} FROM community_posts ORDER BY id DESC LIMIT 50")
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
-    return {"posts": rows}@app.get("/api/community/posts")
+    return {"posts": rows}
+@app.get("/api/community/posts")
 def get_posts(phone: str = ""):
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
