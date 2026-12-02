@@ -720,6 +720,25 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 .promo-ticker{position:fixed;bottom:62px;left:0;right:0;background:#0F3D2E;color:#fff;overflow:hidden;white-space:nowrap;z-index:999;height:26px;display:flex;align-items:center}
 .ticker-track{display:inline-flex;gap:28px;animation:scrollX 18s linear infinite;font-size:11px;font-weight:700}
 @keyframes scrollX{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+/* --- SIDEBAR: WHITE FIXED, DARK SCROLLS --- */
+.sidebar, .drawer, .side-menu, .menu-drawer{
+  display:flex !important;
+  flex-direction:column !important;
+  height:100dvh !important;
+  overflow:hidden !important;
+}
+.sidebar > div:first-child, .drawer > div:first-child, .side-menu > div:first-child{
+  position:sticky !important;
+  top:0 !important;
+  z-index:5 !important;
+  background:#fff !important;
+  flex-shrink:0 !important;
+}
+.sidebar > div:last-child, .drawer > div:last-child, .side-menu > div:last-child{
+  overflow-y:auto !important;
+  flex:1 !important;
+  -webkit-overflow-scrolling:touch !important;
+}
 </style></head><body>
 <div class="nav"><div class="nav-top"><div class="logo" onclick="logoPress()"><img src="/logo.png" alt="LONMA"><b>LONMA ORBIT<small>ONLINE SUPERMARKET</small></b></div><div class="header-actions"><div class="pill" onclick="show('appearance')" style="font-size:16px">◐</div><div class="pill" onclick="show('wishlist')">Saved <span id="wishCount">0</span></div><div class="pill pill-dark" onclick="show('cart')">CART <span id="cartCount" class="cart-num" style="display:none">0</span></div></div></div><div class="search-wrap"><div class="search-box"><span class="burger" onclick="openMenu()">MENU</span><input id="searchInput" placeholder="Search Diva, Detrex, Sawa..." oninput="filterProducts()"></div></div><div class="cat-chips"><div class="chip active" onclick="filterCat('All',this)">All</div><div class="chip" onclick="filterCat('Soaps',this)">Soaps</div><div class="chip" onclick="filterCat('Lotions',this)">Lotions</div><div class="chip" onclick="filterCat('Pomades',this)">Pomades</div><div class="chip" onclick="filterCat('Cooking Oils',this)">Oils</div></div></div>
 <div class="wa" onclick="openWA()">CHAT WITH US</div>
