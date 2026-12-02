@@ -922,9 +922,22 @@ let o=document.getElementById('out');
 let i=document.getElementById('in');
 if(o)o.style.display='none';
 if(i)i.style.display='block';
+let best=null;
+document.querySelectorAll('div').forEach(d=>{
+if(d.textContent.includes('Create Account')&&d.textContent.includes('Full name')){
+if(!best||d.textContent.length<best.textContent.length)best=d;
+}});
+if(best)best.style.display='none';
+let best2=null;
+document.querySelectorAll('div').forEach(d=>{
+if(d.textContent.includes('Sign In')&&d.textContent.includes('Password')){
+if(!best2||d.textContent.length<best2.textContent.length)best2=d;
+}});
+if(best2)best2.style.display='none';
 }
 if(t)history.replaceState({},'',location.pathname);
 }
+window.addEventListener('load',checkLoginOnLoad);
 window.addEventListener('load',checkLoginOnLoad);
 function formatText(t){return t.replace(/#(\\w+)/g,'<span class="hashtag">#$1</span>');}
 function avatarLetter(name){return (name||'L').charAt(0).toUpperCase();}
