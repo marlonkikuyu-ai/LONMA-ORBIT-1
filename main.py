@@ -899,7 +899,7 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 <div class="mi" onclick="closeMenu();showPage('community')"><b>💬 Community</b></div>
 <div class="mi" onclick="closeMenu();showPage('orders')"><b>📦 My Orders</b></div>
 <div class="mi" onclick="closeMenu();showPage('account')"><b>👤 My Account</b></div>
-<div class="mi" onclick="closeMenu();showPage('about')"><b>ℹ️ About Us</b></div>
+<div class="mi" onclick="alert('Lonma Orbit - Your trusted online shop in Kenya. Quality products, fast delivery, secure payment.');closeMenu()">ℹ️ About Us</div>
 <div class="mi" onclick="closeMenu();showPage('contact')"><b>📞 Contact</b></div>
 </div>
 <div class="bottom"><div id="b-products" class="active" onclick="show('products')"><div class="bicon">HOME</div>Home</div><div id="b-community" onclick="show('community')"><div class="bicon">COMMUNITY</div>Community</div><div id="b-cart" onclick="show('cart')"><div class="bicon">CART</div>Cart</div><div id="b-orders" onclick="show('orders')"><div class="bicon">ORDERS</div>Orders</div></div>
