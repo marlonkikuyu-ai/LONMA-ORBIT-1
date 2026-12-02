@@ -5,7 +5,6 @@ import os, sqlite3, json, datetime, requests, base64, time, re, random, hashlib,
 from threading import Thread
 from collections import defaultdict
 import urllib.parse
-from auth import SESSIONS
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 SMS_API_KEY = os.getenv("SMS_API_KEY", "")
@@ -49,9 +48,7 @@ def google_callback(code: str = ""):
     if not cur.fetchone():
         conn.execute("INSERT INTO users (phone,name,password) VALUES (?,?,?)", (email, name, hash_pw(secrets.token_hex(8))))
         conn.commit()
-    token = secrets.token_hex(16)
-    SESSIONS[token] = {"id": email, "name": name, "email": email, "phone": ""}
-    return RedirectResponse(f"/home?token={token}")
+    return RedirectResponse(f"/home?google_user={urllib.parse.quote(email)}&name={urllib.parse.quote(name)}")
 
 @app.get("/login.html")
 async def login_page():
@@ -63,14 +60,6 @@ def root():
 
 @app.get("/home")
 def home():
-    return HTMLResponse(HTML)
-
-@app.get("/track/{order_no}")
-def track_page(order_no: str):
-    return HTMLResponse(HTML)
-
-@app.get("/track")
-def track_page2():
     return HTMLResponse(HTML)
 
 @app.get("/index.html")
@@ -171,8 +160,8 @@ conn.execute("CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCR
 conn.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT UNIQUE, name TEXT, password TEXT)")
 conn.execute("CREATE TABLE IF NOT EXISTS password_resets (phone TEXT PRIMARY KEY, code TEXT, expires INTEGER)")
 conn.execute("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, name TEXT, rating INTEGER, text TEXT, created TEXT)")
-conn.execute("CREATE TABLE IF NOT EXISTS s (code TEXT PRIMARY KEY, discount INTEGER)")
-conn.execute("CREATE TABLE IF NOT EXISTS _posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT, phone TEXT, text TEXT, image TEXT, likes INTEGER DEFAULT 0, reposts INTEGER DEFAULT 0, created TEXT)")
+conn.execute("CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, discount INTEGER)")
+conn.execute("CREATE TABLE IF NOT EXISTS community_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT, phone TEXT, text TEXT, image TEXT, likes INTEGER DEFAULT 0, reposts INTEGER DEFAULT 0, created TEXT)")
 conn.execute("CREATE TABLE IF NOT EXISTS community_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER, author TEXT, text TEXT, created TEXT)")
 conn.execute("CREATE TABLE IF NOT EXISTS community_likes (post_id INTEGER, phone TEXT, UNIQUE(post_id, phone))")
 cur = conn.cursor()
@@ -181,25 +170,14 @@ try:
 except Exception:
     pass
 cur.execute("DELETE FROM products")
-cur.execute("CREATE TABLE IF NOT EXISTS s (id INTEGER PRIMARY KEY, code TEXT, discount REAL)") 
-cur.execute("CREATE TABLE IF NOT EXISTS promos (id INTEGER PRIMARY KEY, code TEXT, discount REAL, title TEXT)") 
 cur.execute("DELETE FROM promos")
-cur.execute("INSERT OR IGNORE INTO promos (code, discount) VALUES ('LONMA10',10)")
-cur.execute("INSERT OR IGNORE INTO promos (code, discount) VALUES ('WELCOME20',20)")
-cur.execute("""CREATE TABLE IF NOT EXISTS orders (
-    id INTEGER PRIMARY KEY,
-    phone TEXT,
-    items TEXT,
-    total REAL,
-    status TEXT DEFAULT 'Received',
-    created_at TEXT
-)""")
-conn.commit()
+cur.execute("INSERT OR IGNORE INTO promos VALUES ('LONMA10',10)")
+cur.execute("INSERT OR IGNORE INTO promos VALUES ('WELCOME20',20)")
 PRODS = [
     (1, "Diva Anti-Dandruff Pomade 250ml", 250, "DIV-001", "DIVA|#0A9EBB", "Pomades", 45),
-    (2, "Detrex Pine Drops Soap 110g", 95, "DET-002", "DETREX|#0F766E", "COSMSTICS", 80),
+    (2, "Detrex Pine Drops Soap 110g", 95, "DET-002", "DETREX|#0F766E", "Soaps", 80),
     (3, "Fresh Fri Cooking Oil 2L", 890, "FRE-003", "FRESH FRI|#B45309", "Cooking Oils", 50),
-    (4, "Detrex Citronella Soap 110g", 95, "DET-004", "DETREX|#0F766E", "COSMSTICS", 100),
+    (4, "Detrex Citronella Soap 110g", 95, "DET-004", "DETREX|#0F766E", "Soaps", 100),
     (5, "Sawa Men Lotion 72Hrs", 320, "SAW-005", "SAWA|#1E40AF", "Lotions", 12),
     (6, "Detrex Cool Mint Soap 110g", 95, "DET-006", "DETREX|#0F766E", "Soaps", 4),
     (7, "Diva Anti-Breakage Pomade 250ml", 250, "DIV-007", "DIVA|#0A9EBB", "Pomades", 30),
@@ -208,11 +186,7 @@ PRODS = [
 ]
 for pid, name, price, code, img, cat, stock in PRODS:
     cur.execute("INSERT INTO products VALUES (?,?,?,?,?,?,?)", (pid, name, price, code, img, cat, stock))
-try:
-    cur.execute("CREATE TABLE IF NOT EXISTS community_posts (id TEXT, phone TEXT, content TEXT, photo TEXT, likes INTEGER DEFAULT 0, created_at TEXT)")
-    cur.execute("DELETE FROM community_posts")
-except Exception as e:
-    print("community_posts fix:", e)
+cur.execute("DELETE FROM community_posts")
 cur.execute("DELETE FROM community_comments")
 cur.execute("DELETE FROM community_likes")
 conn.commit()
@@ -240,158 +214,26 @@ async def callback(request: Request):
         return {"ResultCode": 0, "ResultDesc": "Accepted"}
     except Exception:
         return {"ResultCode": 0, "ResultDesc": "Accepted"}
-@app.get("/api/community/posts")
-@app.get("/api/community/posts")
-def get_posts(phone: str = ""):
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]
-    text_col = next((c for c in ["text", "content", "body", "message", "post"] if c in cols), None)
-    if text_col is None:
-        return {"posts": []}
-    image_col = "image" if "image" in cols else "'' AS image"
-    likes_col = "likes" if "likes" in cols else "0 AS likes"
-    reposts_col = "reposts" if "reposts" in cols else "0 AS reposts"
-    created_col = "created" if "created" in cols else "'' AS created"
-    cur.execute(f"SELECT id, phone AS author, phone, {text_col} AS text, {image_col}, {likes_col}, {reposts_col}, {created_col} FROM community_posts ORDER BY id DESC LIMIT 50")
-    rows = [dict(r) for r in cur.fetchall()]
-    conn.close()
-    return {"posts": rows}
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "mpesa_env": "production" if USE_PROD else "sandbox", "mpesa_configured": bool(DARAJA_KEY and DARAJA_PASSKEY), "airtel_configured": bool(AIRTEL_KEY), "card_configured": bool(STRIPE_KEY), "sms_configured": bool(SMS_API_KEY or AT_API_KEY), "show_reset_code": SHOW_RESET_CODE}
+
 @app.get("/api/community/posts")
 def get_posts(phone: str = ""):
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
     cur = conn.cursor()
-    cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]
-    text_col = next((c for c in ["text", "content", "body", "message", "post"] if c in cols), None)
-    if text_col is None:
-        return {"posts": []}
-    image_col = "image" if "image" in cols else "'' AS image"
-    likes_col = "likes" if "likes" in cols else "0 AS likes"
-    reposts_col = "reposts" if "reposts" in cols else "0 AS reposts"
-    created_col = "created" if "created" in cols else "'' AS created"
-    cur.execute(f"SELECT id, phone AS author, phone, {text_col} AS text, {image_col}, {likes_col}, {reposts_col}, {created_col} FROM community_posts ORDER BY id DESC LIMIT 50")
-    rows = [dict(r) for r in cur.fetchall()]
-    conn.close()
-    return {"posts": rows}
-    # Follows stored in DB so they survive redeploy
-try:
-    conn.execute("CREATE TABLE IF NOT EXISTS community_follows (follower TEXT, following TEXT, UNIQUE(follower, following))")
-    conn.execute("CREATE TABLE IF NOT EXISTS friend_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, receiver TEXT, status TEXT DEFAULT 'pending', created TEXT, UNIQUE(sender, receiver))")
-    conn.commit()
-except Exception as e:
-    print("follows table:", e)
-
-LIVE_ROOMS = {}
-
-@app.post("/api/friends/follow")
-def follow_friend(data: dict):
-    me = data.get("phone"); target = data.get("target_phone")
-    if not me or not target or me == target:
-        return {"ok": False}
-    cur = conn.cursor()
-    cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
-    exists = cur.fetchone()
-    if exists:
-        cur.execute("DELETE FROM community_follows WHERE follower=? AND following=?", (me, target))
-        following = False
-    else:
-        cur.execute("INSERT INTO community_follows VALUES (?,?)", (me, target))
-        following = True
-    conn.commit()
-    return {"ok": True, "following": following}
-
-@app.post("/api/friends/request")
-def friend_request(data: dict):
-    me = data.get("phone"); target = data.get("target_phone")
-    if not me or not target or me == target:
-        return {"ok": False}
-    cur = conn.cursor()
-    cur.execute("INSERT OR IGNORE INTO friend_requests (sender, receiver, created) VALUES (?,?,?)", (me, target, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
-    conn.commit()
-    return {"ok": True, "status": "pending"}
-
-@app.post("/api/friends/respond")
-def friend_respond(data: dict):
-    cur = conn.cursor()
-    if data.get("action") == "accept":
-        cur.execute("UPDATE friend_requests SET status='accepted' WHERE sender=? AND receiver=?", (data.get("sender"), data.get("phone")))
-        cur.execute("INSERT OR IGNORE INTO community_follows VALUES (?,?)", (data.get("phone"), data.get("sender")))
-        cur.execute("INSERT OR IGNORE INTO community_follows VALUES (?,?)", (data.get("sender"), data.get("phone")))
-    else:
-        cur.execute("UPDATE friend_requests SET status='declined' WHERE sender=? AND receiver=?", (data.get("sender"), data.get("phone")))
-    conn.commit()
-    return {"ok": True}
-
-@app.get("/api/friends/requests")
-def friend_requests_list(phone: str = ""):
-    cur = conn.cursor()
-    cur.execute("SELECT sender, created FROM friend_requests WHERE receiver=? AND status='pending'", (phone,))
-    return [{"sender": r[0], "created": r[1]} for r in cur.fetchall()]
-
-@app.post("/api/friends/request")
-def friend_request(data: dict):
-    ...
-    
-    cur = conn.cursor()
-    cur.execute("SELECT 1 FROM community_follows WHERE follower=? AND following=?", (me, target))
-    if cur.fetchone():
-        cur.execute("DELETE FROM community_follows WHERE follower=? AND following=?", (me, target))
-        conn.commit()
-        return {"ok": True, "following": False}
-    cur.execute("INSERT INTO community_follows (follower, following) VALUES (?,?)", (me, target))
-    conn.commit()
-    return {"ok": True, "following": True}
-
-@app.get("/api/friends/feed")
-def friends_feed(phone: str = ""):
-    cur = conn.cursor()
-    cur.execute("SELECT following FROM community_follows WHERE follower=?", (phone,))
-    following = [r[0] for r in cur.fetchall()]
-    if not following:
-        return []
-    q = ",".join("?" for _ in following)
-    cur.execute(f"SELECT id,author,phone,text,image,likes,reposts,created FROM community_posts WHERE phone IN ({q}) ORDER BY id DESC LIMIT 50", following)
-    return [{"id": r[0], "author": r[1], "phone": r[2], "text": r[3], "image": r[4], "likes": r[5], "reposts": r[6], "created": r[7]} for r in cur.fetchall()]
-
-@app.get("/api/community/photos")
-def photos_feed():
-    cur = conn.cursor()
-    cur.execute("SELECT id,author,phone,text,image,likes,reposts,created FROM community_posts WHERE image IS NOT NULL AND image != '' ORDER BY id DESC LIMIT 100")
-    return [{"id": r[0], "author": r[1], "phone": r[2], "text": r[3], "image": r[4], "likes": r[5], "reposts": r[6], "created": r[7]} for r in cur.fetchall()]
-
-# --- LIVE ---
-@app.post("/api/live/create")
-def live_create(data: dict):
-    import uuid, time
-    rid = uuid.uuid4().hex[:8]
-    LIVE_ROOMS[rid] = {"id": rid, "host": data.get("phone"), "title": data.get("title", "Live"), "viewers": 0, "chat": [], "created": time.time(), "live": True}
-    return {"ok": True, "room": LIVE_ROOMS[rid]}
-
-@app.get("/api/live/list")
-def live_list():
-    return [r for r in LIVE_ROOMS.values() if r["live"]]
-
-@app.post("/api/live/join/{rid}")
-def live_join(rid: str):
-    if rid in LIVE_ROOMS:
-        LIVE_ROOMS[rid]["viewers"] += 1
-        return {"ok": True, "room": LIVE_ROOMS[rid]}
-    return {"ok": False}
-
-@app.post("/api/live/chat/{rid}")
-def live_chat(rid: str, data: dict):
-    if rid in LIVE_ROOMS:
-        LIVE_ROOMS[rid]["chat"].append({"phone": data.get("phone"), "name": data.get("name", ""), "text": data.get("text", "")})
-        return {"ok": True}
-    return {"ok": False}
-
-@app.post("/api/live/end/{rid}")
-def live_end(rid: str):
-    if rid in LIVE_ROOMS:
-        LIVE_ROOMS[rid]["live"] = False
-    return {"ok": True}
-
+    cur.execute("SELECT id,author,phone,text,image,likes,reposts,created FROM community_posts ORDER BY id DESC LIMIT 50")
+    out = []
+    for r in cur.fetchall():
+        cur2 = conn.cursor()
+        cur2.execute("SELECT COUNT(*) FROM community_comments WHERE post_id=?", (r[0],))
+        cc = cur2.fetchone()[0]
+        liked = False
+        if phone:
+            cur2.execute("SELECT 1 FROM community_likes WHERE post_id=? AND phone=?", (r[0], phone))
+            liked = cur2.fetchone() is not None
+        out.append({"id": r[0], "author": r[1], "phone": r[2], "text": r[3], "image": r[4], "likes": r[5], "reposts": r[6], "created": r[7], "comments": cc, "liked": liked})
+    return out
 
 @app.post("/api/community/post")
 async def create_post(req: Request):
@@ -453,10 +295,18 @@ async def add_comment(req: Request):
     conn.execute("INSERT INTO community_comments (post_id,author,text,created) VALUES (?,?,?,?)", (pid, clean_input(d.get("author", "Customer"), 30), clean_input(d.get("text", ""), 300), datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
     conn.commit()
     return {"status": "ok"}
+
 @app.get("/api/community/trending")
 def trending():
-    return []
-
+    cur = conn.cursor()
+    cur.execute("SELECT text FROM community_posts")
+    tags = {}
+    for (t,) in cur.fetchall():
+        for w in t.split():
+            if w.startswith("#"):
+                tags[w] = tags.get(w, 0) + 1
+    sorted_tags = sorted(tags.items(), key=lambda x: -x[1])[:6]
+    return [{"tag": k, "count": v} for k, v in sorted_tags]
 
 @app.get("/api/products")
 def prods_api():
@@ -642,7 +492,7 @@ async def stk(req: Request):
                 if res.get("ResponseCode") == "0":
                     conn.execute("UPDATE orders SET checkout_id=? WHERE order_no=?", (res.get("CheckoutRequestID", order_no), order_no))
                     conn.commit()
-                    return {"status": "ok", "message": f"STK sent to {raw}", "order_no": order_no}
+                    return {"status": "ok", "message": f"M-Pesa STK sent to {raw}", "order_no": order_no}
             except Exception:
                 pass
     return {"status": "ok", "message": f"Order {order_no} saved - M-Pesa", "order_no": order_no}
@@ -650,7 +500,7 @@ async def stk(req: Request):
 @app.post("/airtel/stkpush")
 async def airtel_push(req: Request):
     if not AIRTEL_KEY or not AIRTEL_SECRET:
-        return {"status": "error", "message": " is temporarily unavailable. Please use M-Pesa."}
+        return {"status": "error", "message": "Airtel Money is temporarily unavailable. Please use M-Pesa."}
     d = await req.json()
     raw = clean_input(d.get('phone', ''), 15)
     phone = raw.replace(" ", "").replace("+254", "0")
@@ -667,7 +517,7 @@ async def airtel_push(req: Request):
     name = clean_input(d.get('name', 'Guest'), 50)
     area = clean_input(d.get('area', ''), 20)
     loc = clean_input(d.get('location', ''), 100)
-    save_order(order_no, name, raw, area, loc, d.get('cart', []), amount, '')
+    save_order(order_no, name, raw, area, loc, d.get('cart', []), amount, 'Airtel Money')
     return {"status": "ok", "message": f"Airtel Money prompt sent to {raw}. Check phone and enter PIN. Order {order_no}", "order_no": order_no}
 
 @app.post("/card/pay")
@@ -689,7 +539,7 @@ async def card_pay(req: Request):
     raw = clean_input(d.get('phone', ''), 15)
     area = clean_input(d.get('area', ''), 20)
     loc = clean_input(d.get('location', ''), 100)
-    save_order(order_no, name, raw, area, loc, d.get('cart', []), amount, '')
+    save_order(order_no, name, raw, area, loc, d.get('cart', []), amount, 'Card / Global Pay')
     return {"status": "ok", "message": f"Card payment received - pending confirmation. Order {order_no}", "order_no": order_no}
 
 @app.post("/api/auth/register")
@@ -812,7 +662,7 @@ async def log(req: Request):
     FAILED[ip] = []
     return {"status": "ok", "user": {"phone": row[0], "name": row[1]}}
 
-HTML="""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LONMA ORBIT - <div style="text-align:center;padding:28px 20px 18px;background:#fff"> <div style="width:92px;height:92px;margin:0 auto 14px;border-radius:50%;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.10)"> <img src="/logo.png" style="width:100%;height:100%;object-fit:cover"> </div> <div style="font-size:22px;font-weight:800;letter-spacing:1.5px;color:#0f1e3a">LONMA ORBIT</div> <div style="font-size:13px;color:#8a94a6;margin-top:4px">Nairobi, Kenya</div> <div style="margin:16px auto 0;width:36px;height:3px;background:#00b4c8;border-radius:99px"></div> </div></title><style>
+HTML="""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LONMA ORBIT - Online Supermarket</title><style>
 :root{--teal:#0A9EBB;--dark:#0F172A;--line:#E2E8F0;--muted:#64748B;--bg:#F8FAFC;--card:#FFFFFF;--text:#0F172A}*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
 body.dark{--bg:#0F172A;--card:#1E293B;--text:#F8FAFC;--line:#334155;--muted:#94A3B8}
 body.dark .nav,body.dark .side,body.dark .bottom,body.dark .card,body.dark .statbox{ background:#1E293B !important; color:#F8FAFC !important; border-color:#334155 !important}
@@ -862,15 +712,16 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 .toggle{width:52px;height:28px;border-radius:20px;background:#E2E8F0;position:relative;cursor:pointer;transition:.3s;flex-shrink:0}.toggle.on{background:var(--teal)}.toggle::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.3s}.toggle.on::after{left:27px}
 .prod-badge{font-size:10px;font-weight:800;padding:4px 8px;border-radius:20px;background:#FEF3C7;color:#92400E}
 </style></head><body>
-<div class="nav"><div class="nav-top"><div class="logo" onclick="logoPress()"><img src="/logo.png" alt="LONMA"><b>LONMA ORBIT<small>Kenya</small></b></div><div class="header-actions"><div class="pill" onclick="show('appearance')" style="font-size:16px">◐</div><div class="pill" onclick="show('wishlist')">Saved <span id="wishCount">0</span></div><div class="pill pill-dark" onclick="show('cart')">CART <span id="cartCount" class="cart-num" style="display:none">0</span></div></div></div><div class="search-wrap"><div class="search-box"><span class="burger" onclick="openMenu()">MENU</span><input id="searchInput" placeholder="Search Diva, Detrex, Sawa..." oninput="filterProducts()"></div></div><div class="cat-chips"><div class="chip active" onclick="filterCat('All',this)">All</div><div class="chip" onclick="filterCat('Soaps',this)">Soaps</div><div class="chip" onclick="filterCat('Lotions',this)">Lotions</div><div class="chip" onclick="filterCat('Pomades',this)">Pomades</div><div class="chip" onclick="filterCat('Cooking Oils',this)">Oils</div></div></div>
+<div class="nav"><div class="nav-top"><div class="logo" onclick="logoPress()"><img src="/logo.png" alt="LONMA"><b>LONMA ORBIT<small>ONLINE SUPERMARKET</small></b></div><div class="header-actions"><div class="pill" onclick="show('appearance')" style="font-size:16px">◐</div><div class="pill" onclick="show('wishlist')">Saved <span id="wishCount">0</span></div><div class="pill pill-dark" onclick="show('cart')">CART <span id="cartCount" class="cart-num" style="display:none">0</span></div></div></div><div class="search-wrap"><div class="search-box"><span class="burger" onclick="openMenu()">MENU</span><input id="searchInput" placeholder="Search Diva, Detrex, Sawa..." oninput="filterProducts()"></div></div><div class="cat-chips"><div class="chip active" onclick="filterCat('All',this)">All</div><div class="chip" onclick="filterCat('Soaps',this)">Soaps</div><div class="chip" onclick="filterCat('Lotions',this)">Lotions</div><div class="chip" onclick="filterCat('Pomades',this)">Pomades</div><div class="chip" onclick="filterCat('Cooking Oils',this)">Oils</div></div></div>
 <div class="wa" onclick="openWA()">CHAT WITH US</div>
 <div class="overlay" id="overlay" onclick="closeMenu()"></div>
+<div class="side" id="side"><div class="top-box"><div class="lc" onclick="logoSlide(this)"><img src="/logo.png" alt="LONMA"></div><div style="font-weight:800;font-size:20px;margin-top:14px;letter-spacing:.6px;color:#0F172A">LONMA ORBIT</div><div style="font-size:12.5px;margin-top:5px;color:#64748B">Online Supermarket &middot; Nairobi, Kenya</div><div style="font-size:12px;margin-top:8px;color:#94A3B8">100% Genuine &middot; Fast Delivery &middot; Secure Payment</div><div class="pay-row"><span class="pay-pill">M-Pesa</span><span class="pay-pill">Airtel Money</span><span class="pay-pill">Card / Global Pay</span></div><div class="promo-line">Promo: <b>LONMA10 = 10% OFF</b></div><div id="prodBadge" style="margin-top:12px"></div></div><div class="menu"><div class="label">SHOP</div><div class="mi" onclick="show('products');closeMenu()"><div class="ico">HOME</div><b>Home &middot; Products</b><span class="tag" style="background:var(--teal);color:#fff">NEW</span></div><div class="mi" onclick="show('wishlist');closeMenu()"><div class="ico">SAVED</div><b>Wishlist</b><span class="tag" style="background:#F1F5F9" id="mcWish">0</span></div><div class="mi" onclick="show('cart');closeMenu()"><div class="ico">CART</div><b>Cart</b><span class="tag" style="background:#F1F5F9" id="mc">0</span></div><div class="mi" onclick="show('track');closeMenu()"><div class="ico">TRACK</div><b>Track Order</b></div><div class="div"></div><div class="label">COMMUNITY</div><div class="mi" onclick="show('community');closeMenu()"><div class="ico" style="background:var(--teal);color:#fff">COM</div><b>Community</b><span class="tag" style="background:var(--teal);color:#fff">NEW</span></div><div class="div"></div><div class="label">MY DASHBOARD</div><div class="mi" onclick="show('account');closeMenu()"><div class="ico"></div><b>My Dashboard</b><span class="tag" style="background:#DCFCE7;color:#166534">CUSTOMER</span></div><div class="mi" onclick="show('appearance');closeMenu()"><div class="ico"></div><b>Appearance</b><span class="tag" style="background:var(--teal);color:#fff">NEW</span></div><div class="div"></div><div class="label">SUPPORT</div><div class="mi" onclick="show('scan');closeMenu()"><div class="ico">VERIFY</div><b>Verify Product</b></div><div class="mi" onclick="openWA()"><div class="ico">CHAT</div><b>WhatsApp Us</b></div><div class="mi" onclick="show('terms');closeMenu()"><div class="ico">TERMS</div><b>Terms &amp; Conditions</b></div><div class="mi" onclick="show('forgot');closeMenu()"><div class="ico"></div><b>Forgot Password</b></div><div class="div"></div><div class="mi" onclick="show('admin');closeMenu()"><div class="ico" style="background:#0F172A;color:#fff">ADMIN</div><b>Admin Dashboard</b><span class="tag" style="background:#0F172A;color:#fff">ADMIN</span></div><div style="text-align:center;padding:18px;color:#94A3B8;font-size:11px">v16.0 Production &middot; Kenya</div></div></div>
 
-<div id="products" class="page active"><div class="banner"><div><div style="font-weight:800;font-size:15px">FREE Delivery</div><div style="font-size:12px;opacity:.9">Orders over KSh 2000 &middot; / Airtel / Card</div></div><div style="background:#fff;color:var(--dark);padding:8px 14px;border-radius:20px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap" onclick="<div class="mi" onclick="show('community2');closeMenu()">👥 Community</div>">JOIN COMMUNITY</div></div><div id="prodWarning" style="display:none;background:#FEF3C7;color:#92400E;padding:10px;border-radius:10px;font-size:12px;font-weight:700;margin-bottom:10px"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px"><h3 style="margin:0;font-size:17px">Products</h3><select id="sortSelect" onchange="filterProducts()" style="width:auto;padding:8px 12px;font-size:12px;font-weight:700;margin:0"><option value="featured">Sort: Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="name">Name: A to Z</option><option value="rating">Top Rated</option></select></div><div style="text-align:right;font-size:12px;color:#64748B;margin-bottom:4px" id="pCount">9 items</div><div id="plist"></div></div>
+<div id="products" class="page active"><div class="banner"><div><div style="font-weight:800;font-size:15px">FREE Delivery</div><div style="font-size:12px;opacity:.9">Orders over KSh 2000 &middot; M-Pesa / Airtel / Card</div></div><div style="background:#fff;color:var(--dark);padding:8px 14px;border-radius:20px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap" onclick="show('community')">JOIN COMMUNITY</div></div><div id="prodWarning" style="display:none;background:#FEF3C7;color:#92400E;padding:10px;border-radius:10px;font-size:12px;font-weight:700;margin-bottom:10px"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px"><h3 style="margin:0;font-size:17px">Products</h3><select id="sortSelect" onchange="filterProducts()" style="width:auto;padding:8px 12px;font-size:12px;font-weight:700;margin:0"><option value="featured">Sort: Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="name">Name: A to Z</option><option value="rating">Top Rated</option></select></div><div style="text-align:right;font-size:12px;color:#64748B;margin-bottom:4px" id="pCount">9 items</div><div id="plist"></div></div>
 
 <div id="appearance" class="page"><h3>Appearance</h3><p style="font-size:13px;color:var(--muted)">Make LONMA look how you like. Saved on your phone.</p><div class="card" style="display:block"><h4 style="margin:0 0 10px">Theme Mode</h4><div class="appear-opt"><div class="appear-card" id="modeLight" onclick="setMode('light')"><div style="font-size:22px">☀️</div><b>Light</b><span style="font-size:11px;color:var(--muted)">Bright &amp; Clean</span></div><div class="appear-card" id="modeDark" onclick="setMode('dark')"><div style="font-size:22px">🌙</div><b>Dark</b><span style="font-size:11px;color:var(--muted)">Easy on eyes</span></div><div class="appear-card" id="modeAuto" onclick="setMode('auto')"><div style="font-size:22px">🔄</div><b>Auto</b><span style="font-size:11px;color:var(--muted)">Follow phone</span></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><div><b style="font-size:14px">Dark Mode Quick Toggle</b><div style="font-size:12px;color:var(--muted)">Tap to switch instantly</div></div><div class="toggle" id="darkToggle" onclick="toggleDark()"></div></div></div><div class="card" style="display:block"><h4 style="margin:0 0 10px">App Colour</h4><div style="display:flex;gap:12px;justify-content:space-between"><div style="text-align:center"><div class="color-dot" data-theme="teal" style="background:#0A9EBB" onclick="setTheme('teal',this)"></div><span style="font-size:11px">Teal</span></div><div style="text-align:center"><div class="color-dot" data-theme="pink" style="background:#EC4899" onclick="setTheme('pink',this)"></div><span style="font-size:11px">Pink</span></div><div style="text-align:center"><div class="color-dot" data-theme="green" style="background:#16A34A" onclick="setTheme('green',this)"></div><span style="font-size:11px">Green</span></div><div style="text-align:center"><div class="color-dot" data-theme="orange" style="background:#EA580C" onclick="setTheme('orange',this)"></div><span style="font-size:11px">Orange</span></div><div style="text-align:center"><div class="color-dot" data-theme="purple" style="background:#7C3AED" onclick="setTheme('purple',this)"></div><span style="font-size:11px">Purple</span></div><div style="text-align:center"><div class="color-dot" data-theme="gold" style="background:#B45309" onclick="setTheme('gold',this)"></div><span style="font-size:11px">Gold</span></div></div></div><div class="card" style="display:block"><h4 style="margin:0 0 10px">Text Size</h4><div class="appear-opt"><div class="appear-card" id="fontSmall" onclick="setFont('small')"><b style="font-size:12px">A</b><span style="font-size:11px;display:block">Small</span></div><div class="appear-card" id="fontNormal" onclick="setFont('normal')"><b style="font-size:16px">A</b><span style="font-size:11px;display:block">Normal</span></div><div class="appear-card" id="fontLarge" onclick="setFont('large')"><b style="font-size:20px">A</b><span style="font-size:11px;display:block">Large</span></div></div></div><div class="card" style="display:block"><h4 style="margin:0 0 10px">Preview</h4><div class="banner"><div><div style="font-weight:800">FREE Delivery</div><div style="font-size:12px;opacity:.9">This is how your app looks</div></div><div style="background:#fff;color:#0F172A;padding:8px 14px;border-radius:20px;font-weight:800;font-size:12px">JOIN</div></div><button class="btn btn-teal">Sample Button</button><p style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px" id="appearMsg"></p><button class="btn" onclick="resetAppearance()">Reset to Default</button></div></div>
 
-<div id="community2" class="page"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:17px">Community</h3><span style="font-size:11px;background:var(--teal);color:#fff;padding:6px 12px;border-radius:20px;font-weight:700">LONMA COMMUNITY</span></div><div class="card" style="display:block;margin-top:12px"><div style="display:flex;gap:10px"><div class="avatar" id="myAvatar">?</div><textarea id="postText" placeholder="Share deals, recipes, reviews... Use #Detrex #Diva" style="flex:1;border:none;outline:none;resize:none" rows="3"></textarea></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px"><span style="font-size:12px;color:#64748B">Post a review and earn points</span><button class="btn" style="width:auto;padding:10px 22px;border-radius:20px;background:var(--teal)" onclick="createPost()">Post</button></div></div><div class="card" style="display:block" id="trendCard"><h4 style="margin:0 0 4px;font-size:15px">Trending in LONMA</h4><div id="trendingList"></div></div><div id="feed"></div></div>
+<div id="community" class="page"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:17px">Community</h3><span style="font-size:11px;background:var(--teal);color:#fff;padding:6px 12px;border-radius:20px;font-weight:700">LONMA COMMUNITY</span></div><div class="card" style="display:block;margin-top:12px"><div style="display:flex;gap:10px"><div class="avatar" id="myAvatar">?</div><textarea id="postText" placeholder="Share deals, recipes, reviews... Use #Detrex #Diva" style="flex:1;border:none;outline:none;resize:none" rows="3"></textarea></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px"><span style="font-size:12px;color:#64748B">Post a review and earn points</span><button class="btn" style="width:auto;padding:10px 22px;border-radius:20px;background:var(--teal)" onclick="createPost()">Post</button></div></div><div class="card" style="display:block" id="trendCard"><h4 style="margin:0 0 4px;font-size:15px">Trending in LONMA</h4><div id="trendingList"></div></div><div id="feed"></div></div>
 
 <div id="wishlist" class="page"><h3>My Wishlist</h3><div id="wishList"></div></div>
 <div id="track" class="page"><h3>Track Order</h3><div class="card" style="display:block"><input id="trackNo" placeholder="Enter order number e.g. LONMA123456"><button class="btn btn-teal" onclick="trackOrder()">Track Order</button><div id="trackRes" style="margin-top:14px"></div></div></div>
@@ -880,68 +731,20 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 <h4 style="margin:18px 0 6px;font-size:14px">Payment Method</h4>
 <div class="pay-opt"><div class="pay-card active" id="payMpesa" onclick="setPay('mpesa')"><div style="font-size:16px;font-weight:800;color:#16A34A">M-PESA</div><b>M-Pesa</b><span>STK Push</span></div><div class="pay-card" id="payAirtel" onclick="setPay('airtel')"><div style="font-size:16px;font-weight:800;color:#EF4444">AIRTEL</div><b>Airtel Money</b><span id="airtelLabel">STK Push</span></div><div class="pay-card" id="payCard" onclick="setPay('card')"><div style="font-size:16px;font-weight:800;color:#0F172A">VISA</div><b>Card / Global</b><span id="cardLabel">Visa / Mastercard</span></div></div><p id="payNote" style="font-size:11px;color:#92400E;background:#FEF3C7;padding:8px;border-radius:8px;display:none"></p>
 <div id="cardForm" style="display:none;margin-top:10px"><input id="cardNo" placeholder="Card Number 4242 4242 4242 4242" maxlength="19"><div style="display:flex;gap:8px"><input id="cardExpiry" placeholder="MM/YY" maxlength="5"><input id="cardCvv" placeholder="CVV" maxlength="4" type="password"></div><input id="cardName" placeholder="Name on Card"><p style="font-size:11px;color:#64748B">Secure payment. We do not store your card number.</p></div>
-<div style="margin-top:16px"><input id="custName" placeholder="Full Name"><input id="phone" placeholder="Phone 07... (M-Pesa / Airtel)"><select id="area"><option value="">Select Area</option><option value="CBD">CBD - 150</option><option value="Westlands">Westlands - 200</option><option value="Upcountry">Upcountry - 350</option></select><textarea id="loc" placeholder="Exact location / building"></textarea><label style="font-size:12px;display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" id="agree" style="width:auto"> I agree to <a href="#" onclick="show('terms');return false" style="color:var(--teal);font-weight:800">Terms &amp; Conditions</a></label></div><button class="btn" id="payBtn" onclick="checkout()">Pay KSh <span id="pay">0</span> with M-Pesa</button><button class="btn" style="background:var(--teal);margin-top:8px" onclick="orderViaWA()">Order via openWA</button><p id="ps" style="text-align:center;font-size:13px"></p></div></div><div id="emptyCart" class="card" style="text-align:center;padding:30px;display:block"><h4>Your cart is empty</h4><p style="font-size:13px;color:#64748B">Browse products and add items to your cart.</p><button class="btn btn-teal" onclick="show('products')">Start Shopping</button></div></div>
+<div style="margin-top:16px"><input id="custName" placeholder="Full Name"><input id="phone" placeholder="Phone 07... (M-Pesa / Airtel)"><select id="area"><option value="">Select Area</option><option value="CBD">CBD - 150</option><option value="Westlands">Westlands - 200</option><option value="Upcountry">Upcountry - 350</option></select><textarea id="loc" placeholder="Exact location / building"></textarea><label style="font-size:12px;display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" id="agree" style="width:auto"> I agree to <a href="#" onclick="show('terms');return false" style="color:var(--teal);font-weight:800">Terms &amp; Conditions</a></label></div><button class="btn" id="payBtn" onclick="checkout()">Pay KSh <span id="pay">0</span> with M-Pesa</button><button class="btn" style="background:var(--teal);margin-top:8px" onclick="orderViaWA()">Order via WhatsApp</button><p id="ps" style="text-align:center;font-size:13px"></p></div></div><div id="emptyCart" class="card" style="text-align:center;padding:30px;display:block"><h4>Your cart is empty</h4><p style="font-size:13px;color:#64748B">Browse products and add items to your cart.</p><button class="btn btn-teal" onclick="show('products')">Start Shopping</button></div></div>
 
 <div id="orders" class="page"><h3>Orders</h3><div style="display:flex;gap:8px;margin-bottom:12px"><input id="phLookup" placeholder="Enter phone 07..."><button class="btn" style="width:auto;padding:10px 20px" onclick="loadOrders()">Load</button></div><div id="olist"></div><div id="noOrd" class="card" style="text-align:center;display:block"><p>No orders yet</p></div></div>
+<div id="scan" class="page"><h3>Verify Authenticity</h3><div class="card" style="display:block;padding:20px;text-align:center"><h4>Check Product</h4><p style="font-size:12px;color:#64748B">Enter code like DIV-001</p><input id="vcode" placeholder="DIV-001"><button class="btn btn-teal" onclick="verify()" style="margin-top:10px">Verify Now</button><p id="vres" style="font-weight:700;margin-top:12px"></p></div></div>
 
 <div id="account" class="page"><div id="out"><div class="card" style="display:block"><h4>Create Account</h4><input id="rn" placeholder="Full name"><input id="rp" placeholder="07xxxxxxxx"><input id="rpass" type="password" placeholder="Password (min 4 chars)"><button class="btn" onclick="register()">Create Account</button><p style="font-size:11px;color:#64748B;margin-top:8px">By creating an account you agree to <span style="color:var(--teal);font-weight:800;cursor:pointer" onclick="show('terms')">Terms &amp; Conditions</span>. Password is encrypted.</p><p id="rs"></p></div><div class="card" style="display:block"><h4>Sign In</h4><input id="lp" placeholder="07xxxxxxxx"><input id="lpass" type="password" placeholder="Password"><button class="btn" style="background:var(--teal)" onclick="login()">Sign In</button><span class="link" onclick="show('forgot')">Forgot Password?</span><p id="ls"></p></div></div><div id="in" style="display:none"><div class="card" style="display:block;background:var(--dark);color:#fff;text-align:center;padding:24px"><h3 id="an" style="margin:12px 0 4px">Welcome</h3><p id="ap" style="opacity:.7;font-size:13px"></p><button class="btn" style="background:#fff;color:var(--dark);margin-top:16px" onclick="logout()">Sign Out</button></div><div class="stat" style="margin-top:12px"><div class="statbox"><b id="cOrders">0</b><br><span>My Orders</span></div><div class="statbox"><b id="cSpent">KSh 0</b><br><span>Total Spent</span></div><div class="statbox"><b id="cPoints">0</b><br><span>Points</span></div><div class="statbox"><b id="cPhone">-</b><br><span>Phone</span></div></div><h4 style="margin:18px 0 6px">My Orders History</h4><div id="cList"></div></div></div>
 
-<div class="mi" onclick="window.open('https://wa.me/254707780807?text=Hi Lonma Orbit','_blank');closeMenu()">📞 Contact - 0707780807</div>
+<div id="forgot" class="page"><h3>Forgot Password</h3><div class="card" style="display:block;padding:20px"><p style="font-size:13px;color:#64748B;line-height:1.6">Enter your phone number. If an account exists, we will send a 6-digit reset code via SMS. Code is valid for 10 minutes. Never share your code with anyone.</p><input id="fpPhone" placeholder="07xxxxxxxx"><button class="btn" onclick="sendResetCode()">Send Reset Code via SMS</button><p id="fpMsg" style="font-size:13px;font-weight:700"></p><div id="resetBox" style="display:none;margin-top:16px;border-top:1px solid #F1F5F9;padding-top:16px"><input id="fpCode" placeholder="Enter 6-digit code from SMS" maxlength="6"><input id="fpNew" type="password" placeholder="New Password (min 4 chars)"><input id="fpNew2" type="password" placeholder="Confirm New Password"><button class="btn btn-teal" onclick="doReset()">Reset Password</button><p id="fpMsg2" style="font-size:13px;font-weight:700"></p></div><span class="link" onclick="show('account')">Back to Sign In</span></div><div class="card" style="display:block;text-align:center"><p style="font-size:12px;color:#64748B">Still stuck? Contact us on WhatsApp</p><button class="btn" style="background:var(--teal)" onclick="openWA()">Chat on WhatsApp</button></div></div>
+
+<div id="terms" class="page"><h3>Terms &amp; Conditions</h3><div style="font-size:11px;color:#94A3B8;margin-bottom:8px">Last updated: 20 November 2026 &middot; LONMA ORBIT &middot; Nairobi, Kenya</div><div class="card terms-box" style="display:block;padding:20px"><h4>1. About LONMA ORBIT</h4><p>LONMA ORBIT is an online supermarket in Kenya. By using this app you agree to these Terms.</p><h4>2. Accounts &amp; Security</h4><p>Your password is encrypted (hashed) and never stored in plain text. Do not share your password or reset code. Reset codes are sent only via SMS and expire in 10 minutes.</p><h4>3. Products &amp; Prices</h4><p>All products are 100% genuine. Prices are in Kenya Shillings (KSh).</p><h4>4. Orders</h4><p>You will receive an order number e.g. LONMA123456.</p><h4>5. Payments</h4><p>We accept M-Pesa, Airtel Money and Card / Global Pay (Visa, Mastercard). We do NOT store your full card number, CVV or PIN. Card payments are processed via secure payment provider.</p><h4>6. Delivery</h4><p>CBD: KSh 150, Westlands: KSh 200, Upcountry: KSh 350. FREE delivery for orders KSh 2000+.</p><h4>7. Promos</h4><p>LONMA10 = 10% OFF, WELCOME20 = 20% OFF. One promo per order.</p><h4>8. Returns &amp; Refunds</h4><p>If product is damaged, wrong, or expired, report within 24 hours with photo via WhatsApp.</p><h4>9. Verify Product</h4><p>Every product has a code e.g. DIV-001. Use Verify Product to check authenticity.</p><h4>10. Community Rules</h4><p>Be respectful. No insults, no spam, no fake reviews.</p><h4>11. Privacy</h4><p>We collect your name, phone and delivery address only to process your order. We do not sell your data. Passwords are hashed.</p><h4>12. Forgot Password</h4><p>Tap Forgot Password, enter phone, enter 6-digit code sent via SMS, set new password. Code expires in 10 mins. Do not share code.</p><h4>13. Changes</h4><p>We may update these Terms.</p><h4>14. Contact Us</h4><p>WhatsApp: Chat button in app. Email: support@lonmaorbit.co.ke. Nairobi, Kenya.</p><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:18px"><input type="checkbox" id="termsAgree" style="width:auto;margin-top:2px"> <span>I have read and agree to the Terms &amp; Conditions above.</span></label><button class="btn" style="margin-top:14px" onclick="acceptTerms()">I Agree - Back to Shopping</button><p id="termsMsg" style="font-size:12px;font-weight:700;text-align:center"></p></div></div>
+
 <div id="admin" class="page"><h3>Admin Dashboard</h3><div id="adminLoginBox" class="card" style="display:block"><input id="apass" type="password" placeholder="Admin Password"><button class="btn" onclick="adminLogin()">Secure Login</button><p id="ast"></p></div><div id="acont" style="display:none"><div class="stat"><div class="statbox" style="background:#0F172A;color:#fff"><b id="aSales">KSh 0</b><br><span style="color:#CBD5E1">Total Sales</span></div><div class="statbox"><b id="aOrders">0</b><br><span>Total Orders</span></div><div class="statbox"><b id="aCust">0</b><br><span>Customers</span></div><div class="statbox"><b id="aProd">0</b><br><span>Products</span></div></div><div class="stat" style="margin-top:10px"><div class="statbox" style="background:var(--teal);color:#fff"><b id="aPosts">0</b><br><span>Community Posts</span></div><div class="statbox"><b>Live</b><br><span>Community Active</span></div></div><div class="dashtab"><div class="dtab active" onclick="switchAdminTab('orders',this)">Orders</div><div class="dtab" onclick="switchAdminTab('customers',this)">Customers</div><div class="dtab" onclick="switchAdminTab('stock',this)">Stock</div><div class="dtab" onclick="switchAdminTab('add',this)">Add Product</div></div><div id="aOrdersList"></div><div id="aCustList" style="display:none"></div><div id="aStockList" style="display:none"></div><div id="aAdd" style="display:none"><div class="card" style="display:block"><input id="npName" placeholder="Product Name"><input id="npPrice" type="number" placeholder="Price"><input id="npCode" placeholder="Code e.g. DIV-010"><select id="npCat"><option>Soaps</option><option>Lotions</option><option>Pomades</option><option>Cooking Oils</option></select><input id="npStock" type="number" placeholder="Stock"><button class="btn btn-teal" onclick="addProduct()">Add Product</button><p id="npMsg"></p></div></div></div></div>
 <div id="receipt" class="page"><div class="card" style="display:block;text-align:center;padding:24px" id="rcont"></div><button class="btn" onclick="show('products')">Continue Shopping</button></div>
-<div id="about" class="page"><h3>About Lonma Orbit</h3><div class="card" style="display:block"><p style="font-size:14px;color:#475569;line-height:1.7">Lonma Orbit is your trusted beauty & wellness store in Kenya. Glow • Care • Confidence. We deliver quality skincare, haircare and wellness products countrywide, with fast M-Pesa checkout and friendly support.</p><p style="font-size:14px;color:#475569;line-height:1.7">📍 Nairobi, Kenya<br>📞 WhatsApp: 0707780807</p></div></div>
-<div id="contact" class="page"><h3>Contact Us</h3><div class="card" style="display:block"><p style="font-size:14px;color:#475569;line-height:1.7">Need help with an order, delivery or product?</p><p style="font-size:14px;line-height:2">📱 WhatsApp: 0707780807<br>📧 Email: hello@lonmaorbit.co.ke<br>📍 Nairobi, Kenya</p><button class="btn" onclick="window.open('https://wa.me/254707780807','_blank')">Chat on WhatsApp</button></div></div>
-<div id="community2" class="page">
-<h3>Community</h3>
-<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-<button class="btn" onclick="showCTab('posts')">Posts</button>
-<button class="btn" onclick="showCTab('reposts')">Reposts</button>
-<button class="btn" onclick="showCTab('photos')">Photos</button>
-<button class="btn" onclick="showCTab('live')">Livestream</button>
-<button class="btn" onclick="showCTab('videos')">Videos</button>
-</div>
-
-<div class="card" style="display:block">
-<input id="cText" placeholder="Share something with the community..." style="width:100%;padding:10px;margin-bottom:8px">
-<input id="cMedia" placeholder="Paste image / video link (optional)" style="width:100%;padding:10px;margin-bottom:8px">
-<select id="cType" style="width:100%;padding:10px;margin-bottom:8px">
-<option value="posts">Post</option>
-<option value="reposts">Repost</option>
-<option value="photos">Photo</option>
-<option value="videos">Video</option>
-</select>
-function startLive(){ let link=document.getElementById('liveLink').value.trim(); if(!link) return alert('Paste a live link first'); document.getElementById('liveBox').innerHTML='<iframe src="'+link+'" style="width:100%;height:300px;border:0;border-radius:10px" allowfullscreen></iframe>'; }
-</div>
-
-<div id="ctab-posts"></div>
-<div id="ctab-reposts" style="display:none"></div>
-<div id="ctab-photos" style="display:none"></div>
-<div id="ctab-videos" style="display:none"></div>
-
-<div id="ctab-live" style="display:none">
-<div class="card" style="display:block">
-<h4>🔴 Livestream</h4>
-<p>Go live from your phone camera, or paste a YouTube / TikTok Live link below.</p>
-<input id="liveLink" placeholder="Paste Live link (YouTube / TikTok)" style="width:100%;padding:10px;margin-bottom:8px">
-<button class="btn" onclick="startLive()" style="width:100%;margin-bottom:8px">Watch / Join Live</button>
-<video id="liveVideo" controls autoplay playsinline style="width:100%;display:none;background:#000;border-radius:10px"></video>
-<div id="liveBox"></div>
-<button class="btn" onclick="goLiveCamera()" style="width:100%;margin-top:8px">🎥 Go Live With My Camera</button>
-</div>
-</div>
-</div>
-<div id="side" class="side">
-<div style="padding:28px 20px 18px;text-align:center;border-bottom:1px solid #EEF2F7"><b style="font-size:18px;letter-spacing:2px">LONMA ORBIT</b><div style="font-size:12px;color:#64748B;margin-top:4px">Glow • Care • Confidence</div><div onclick="closeMenu()" style="position:absolute;top:14px;right:16px;font-size:20px;cursor:pointer">✕</div></div>
-<div class="mi" onclick="closeMenu();showPage('home')"><b>🏠 Home</b></div>
-<div class="mi" onclick="closeMenu();showPage('shop')"><b>🛍️ Shop</b></div>
-<div class="mi" onclick="closeMenu();showPage('community')"><b>💬 Community</b></div>
-<div class="mi" onclick="closeMenu();showPage('orders')"><b>📦 My Orders</b></div>
-<div class="mi" onclick="closeMenu();showPage('account')"><b>👤 My Account</b></div>
-<div class="mi" onclick="show('community');closeMenu()">👥 Community</div>
-<div class="mi" onclick="alert('Lonma Orbit - Your trusted online shop in Kenya. Quality products, fast delivery, secure payment.');closeMenu()">ℹ️ About Us</div>
-<div class="mi" onclick="closeMenu();showPage('contact')"><b>📞 Contact</b></div>
-</div>
-<div class="bottom"><div id="b-products" class="active" onclick="show('products')"><div class="bicon">HOME</div>Home</div><div id="b-community" onclick="show('community')"><div class="bicon">COMMUNITY</div>Community</div><div id="b-cart" onclick="show('cart')"><div class="bicon">CART</div>Cart</div><div id="b-orders" onclick="show('orders')"><div class="bicon">ORDERS</div>Orders</div></div>
+<div class="bottom"><div id="b-products" class="active" onclick="show('products')"><div class="bicon">HOME</div>Home</div><div id="b-community" onclick="show('community')"><div class="bicon">COMMUNITY</div>Community</div><div id="b-cart" onclick="show('cart')"><div class="bicon">CART</div>Cart</div><div id="b-orders" onclick="show('orders')"><div class="bicon">ORDERS</div>Orders</div><div id="b-account" onclick="show('account')"><div class="bicon">ACCOUNT</div>Dashboard</div></div>
 <script>
 let all=[],cart=[],wishlist=JSON.parse(localStorage.getItem('lonma_wish')||'[]'),myOrders=JSON.parse(localStorage.getItem('my_orders')||'[]'),activeCat='All',adminPass='',adminData=null,promoDiscount=0,promoCode='',feedCache=[],payMethod='mpesa',health={};
 try{let s=localStorage.getItem('lonma_cart');if(s)cart=JSON.parse(s);}catch(e){cart=[];}
@@ -956,42 +759,15 @@ function logoPress(){
 }
 function openMenu(){document.getElementById('side').classList.add('open');document.getElementById('overlay').classList.add('open');}
 function closeMenu(){document.getElementById('side').classList.remove('open');document.getElementById('overlay').classList.remove('open');}
-function openWA(){let msg=encodeURIComponent('Hi LONMA ORBIT. I want to order.');window.open('https://wa.me/254707780807://https://wa.me/254707780807/254707780807/254?text='+msg,'_blank');}
-function orderViaWA(){let txt='Hi LONMA. I want to order:\\n';for(let i of cart)txt+=i.name+' x'+i.qty+' = KSh '+(i.price*i.qty)+'\\n';txt+='Total: KSh '+document.getElementById('tot').innerText;window.open('https://wa.me/254707780807?text='+encodeURIComponent(txt),'_blank');}
+function openWA(){let msg=encodeURIComponent('Hi LONMA ORBIT. I want to order.');window.open('https://wa.me/254700000000?text='+msg,'_blank');}
+function orderViaWA(){let txt='Hi LONMA. I want to order:\\n';for(let i of cart)txt+=i.name+' x'+i.qty+' = KSh '+(i.price*i.qty)+'\\n';txt+='Total: KSh '+document.getElementById('tot').innerText;window.open('https://wa.me/254700000000?text='+encodeURIComponent(txt),'_blank');}
 function getUser(){try{return JSON.parse(localStorage.getItem('lonma_user')||'null');}catch(e){return null;}}
-function checkLoginOnLoad(){
-let t=new URLSearchParams(location.search).get('token');
-if(t)localStorage.setItem('lonma_token',t);
-let u=getUser();
-let tok=localStorage.getItem('lonma_token');
-if(u||tok){
-let o=document.getElementById('out');
-let i=document.getElementById('in');
-if(o)o.style.display='none';
-if(i)i.style.display='block';
-let best=null;
-document.querySelectorAll('div').forEach(d=>{
-if(d.textContent.includes('Create Account')&&d.textContent.includes('Full name')){
-if(!best||d.textContent.length<best.textContent.length)best=d;
-}});
-if(best)best.style.display='none';
-let best2=null;
-document.querySelectorAll('div').forEach(d=>{
-if(d.textContent.includes('Sign In')&&d.textContent.includes('Password')){
-if(!best2||d.textContent.length<best2.textContent.length)best2=d;
-}});
-if(best2)best2.style.display='none';
-}
-if(t)history.replaceState({},'',location.pathname);
-}
-window.addEventListener('load',checkLoginOnLoad);
-window.addEventListener('load',checkLoginOnLoad);
 function formatText(t){return t.replace(/#(\\w+)/g,'<span class="hashtag">#$1</span>');}
 function avatarLetter(name){return (name||'L').charAt(0).toUpperCase();}
 async function loadHealth(){
   try{ let r=await fetch('/api/health'); health=await r.json();
     let warn=document.getElementById('prodWarning'); let badge=document.getElementById('prodBadge');
-    if(health.mpesa_env!=='production'){ if(warn){ warn.style.display='block'; warn.innerText=' '; } if(badge){ badge.innerHTML='<span class="prod-badge"></span>'; } }
+    if(health.mpesa_env!=='production'){ if(warn){ warn.style.display='block'; warn.innerText='⚠️ TEST MODE: M-Pesa is in Sandbox. Set DARAJA_ENV=production in Render for real payments.'; } if(badge){ badge.innerHTML='<span class="prod-badge">TEST MODE - M-Pesa Sandbox</span>'; } }
     else { if(badge) badge.innerHTML='<span class="prod-badge" style="background:#DCFCE7;color:#166534">LIVE - M-Pesa Production</span>'; }
     // Disable pay cards if not configured
     if(!health.airtel_configured){ let c=document.getElementById('payAirtel'); if(c) c.classList.add('disabled'); let l=document.getElementById('airtelLabel'); if(l) l.innerText='Temporarily Unavailable'; }
@@ -1121,58 +897,6 @@ async function applyPromo(){let code=document.getElementById('promoCode').value.
 function calcTotals(){let sub=0;for(let i of cart)sub+=i.price*i.qty;let disc=Math.round(sub*promoDiscount/100);let area=document.getElementById('area').value;let del=area==='CBD'?150:area==='Upcountry'?350:200;if(sub-disc>=2000)del=0;if(promoCode==='FREEDEL')del=0;let tot=sub-disc+del;return {sub,disc,del,tot};}
 function renderCart(){let cont=document.getElementById('cartItems'),sum=document.getElementById('cartSum'),empty=document.getElementById('emptyCart');if(cart.length===0){cont.innerHTML='';sum.style.display='none';empty.style.display='block';return;}empty.style.display='none';sum.style.display='block';let html='';for(let it of cart){let im=parseImg(it.image);html+=`<div class="card"><div class="pimg" style="width:60px;height:60px;font-size:11px;background:${im.bg}">${im.label}</div><div style="flex:1"><b style="font-size:13px">${it.name}</b><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button onclick="chg(${it.id},-1)" style="width:28px;height:28px;border-radius:50%;border:1px solid #E2E8F0;background:#fff">-</button><span>${it.qty}</span><button onclick="chg(${it.id},1)" style="width:28px;height:28px;border-radius:50%;border:1px solid #E2E8F0;background:#fff">+</button><span style="margin-left:auto;font-weight:800">KSh ${it.price*it.qty}</span></div></div></div>`;}cont.innerHTML=html;let t=calcTotals();document.getElementById('sub').innerText=t.sub;document.getElementById('discFee').innerText='- KSh '+t.disc;document.getElementById('tItems').innerText=cart.reduce((a,b)=>a+b.qty,0);document.getElementById('delFee').innerText=t.del==0?'FREE':'KSh '+t.del;document.getElementById('tot').innerText=t.tot;document.getElementById('pay').innerText=t.tot; setPay(payMethod);}
 function chg(id,d){let f=cart.find(c=>c.id===id);if(!f)return;f.qty+=d;if(f.qty<=0)cart=cart.filter(c=>c.id!==id);save();renderCart();}
-let cPosts = JSON.parse(localStorage.getItem('lonma_community')||'[]');
-function showCTab(t){
-  ['posts','reposts','photos','live','videos'].forEach(x=>{
-    document.getElementById('ctab-'+x).style.display = (x===t?'block':'none');
-  });
-  renderCommunity();
-}
-function addCommunityPost(){
-  let text=document.getElementById('cText').value.trim();
-  let media=document.getElementById('cMedia').value.trim();
-  let type=document.getElementById('cType').value;
-  if(!text && !media) return alert('Write something or paste a link first');
-  cPosts.unshift({text,media,type,time:new Date().toLocaleString()});
-  localStorage.setItem('lonma_community',JSON.stringify(cPosts));
-  document.getElementById('cText').value='';
-  document.getElementById('cMedia').value='';
-  showCTab(type);
-}
-function renderCommunity(){
-  ['posts','reposts','photos','videos'].forEach(type=>{
-    let box=document.getElementById('ctab-'+type);
-    let list=cPosts.filter(p=>p.type===type);
-    if(!list.length){ box.innerHTML='<div class="card" style="display:block">No '+type+' yet. Be the first to post!</div>'; return; }
-    box.innerHTML=list.map((p,i)=>`
-      <div class="card" style="display:block">
-        <small>${p.time}</small>
-        <p>${p.text||''}</p>
-        ${p.media ? (p.type==='videos' ? `<video src="${p.media}" controls style="width:100%"></video>` : `<img src="${p.media}" style="width:100%;border-radius:10px">`) : ''}
-        <button class="btn" onclick="repostCommunity(${cPosts.indexOf(p)})">🔁 Repost</button>
-      </div>`).join('');
-  });
-}
-function repostCommunity(idx){
-  let p={...cPosts[idx], type:'reposts', time:new Date().toLocaleString()};
-  cPosts.unshift(p);
-  localStorage.setItem('lonma_community',JSON.stringify(cPosts));
-  showCTab('reposts');
-  alert('Reposted!');
-}
-function startLive(){
-  let link=document.getElementById('liveLink').value.trim();
-  if(!link) return alert('Paste a live link first');
-  document.getElementById('liveBox').innerHTML=`<iframe src="${link}" style="width:100%;height:300px;border:0;border-radius:10px" allowfullscreen></iframe>`;
-}
-async function goLiveCamera(){
-  try{
-    let stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
-    let v=document.getElementById('liveVideo');
-    v.srcObject=stream; v.style.display='block';
-    alert('You are LIVE from your camera. Others can see this on your device. For public live, use YouTube Live link above.');
-  }catch(e){ alert('Camera permission denied. Allow camera to go live.'); }
-}
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.bottom div').forEach(b=>b.classList.remove('active'));let btn=document.getElementById('b-'+id);if(btn)btn.classList.add('active');if(id==='cart')renderCart();if(id==='account')loadCustomerDashboard();if(id==='wishlist')renderWishlist();if(id==='community')loadCommunity();if(id==='appearance')applyAppear();closeMenu();window.scrollTo(0,0);}
 async function loadP(){let r=await fetch('/api/products');all=await r.json();render(all);renderWishlist();}
 async function verify(){let c=document.getElementById('vcode').value.trim();let r=await fetch('/api/verify/'+c);let d=await r.json();document.getElementById('vres').innerText=d.valid?'Authentic: '+d.product.name:'Invalid Code';}
@@ -1204,71 +928,10 @@ async function deleteProduct(id){if(!confirm('Delete this product?'))return;awai
 async function loadCustomerDashboard(){let u=getUser();if(!u){document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';return;}document.getElementById('out').style.display='none';document.getElementById('in').style.display='block';document.getElementById('an').innerText='Welcome, '+u.name;document.getElementById('ap').innerText=u.phone;let r=await fetch('/api/customer/dashboard?phone='+encodeURIComponent(u.phone));let d=await r.json();document.getElementById('cOrders').innerText=d.total_orders;document.getElementById('cSpent').innerText='KSh '+d.total_spent;document.getElementById('cPoints').innerText=d.points;document.getElementById('cPhone').innerText=d.phone;document.getElementById('cList').innerHTML=d.orders.map(o=>`<div class="card" style="display:block"><div style="display:flex;justify-content:space-between"><b>${o.order_no}</b><span style="background:#F1F5F9;padding:4px 10px;border-radius:20px;font-size:11px">${o.status}</span></div><div style="margin-top:6px">KSh ${o.total} &middot; ${o.created}</div></div>`).join('')||'<div class="card" style="display:block;text-align:center">No orders yet</div>';}
 async function register(){let name=document.getElementById('rn').value.trim(),phone=document.getElementById('rp').value.trim(),pass=document.getElementById('rpass').value.trim();let r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,password:pass})});let d=await r.json();document.getElementById('rs').innerText=d.status==='ok'?'Account created - password encrypted':'Error: '+ (d.message||'');if(d.status==='ok'){localStorage.setItem('lonma_user',JSON.stringify(d.user));loadCustomerDashboard();}}
 async function login(){let phone=document.getElementById('lp').value.trim(),pass=document.getElementById('lpass').value.trim();let r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password:pass})});let d=await r.json();document.getElementById('ls').innerText=d.status==='ok'?'Welcome back':'Wrong credentials';if(d.status==='ok'){localStorage.setItem('lonma_user',JSON.stringify(d.user));loadCustomerDashboard();}}
-function logout(){localStorage.removeItem('lonma_user');document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';show('products');}
+function logout(){localStorage.removeItem('lonma_user');document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';}
 document.getElementById('area')?.addEventListener('change',renderCart);
 applyAppear(); loadHealth(); loadP();updateCount();loadCustomerDashboard();
-cPosts=[];
-async function loadCommunity(){
-  try{ let r=await fetch('/api/community/posts?phone='); cPosts=await r.json(); }
-  catch(e){ cPosts=[]; }
-  renderCommunity();
-}
-function showCTab(t){
-  let tabs=['posts','reposts','photos','live','videos'];
-  for(let i=0;i<tabs.length;i++){
-    let el=document.getElementById('ctab-'+tabs[i]);
-    if(el) el.style.display=(tabs[i]===t?'block':'none');
-  }
-  renderCommunity();
-}
-async function addCommunityPost(){
-  let text=document.getElementById('cText').value.trim();
-  let media=document.getElementById('cMedia').value.trim();
-  let type=document.getElementById('cType').value;
-  if(!text && !media) return alert('Write something or paste a link first');
-  let r=await fetch('/api/community/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,media:media,type:type,phone:''})});
-  if(!r.ok) return alert('Could not post. Try again.');
-  document.getElementById('cText').value=''; document.getElementById('cMedia').value='';
-  await loadCommunity(); showCTab(type);
-}
-function renderCommunity(){
-  let types=['posts','reposts','photos','videos'];
-  for(let ti=0;ti<types.length;ti++){
-    let type=types[ti];
-    let box=document.getElementById('ctab-'+type);
-    if(!box) continue;
-    let list=[];
-    for(let i=0;i<cPosts.length;i++){ if((cPosts[i].type||'posts')===type) list.push(cPosts[i]); }
-    if(!list.length){ box.innerHTML='<div class="card" style="display:block">No '+type+' yet. Be the first to post!</div>'; continue; }
-    let html='';
-    for(let i=0;i<list.length;i++){
-      let p=list[i];
-      let media=p.media||p.image||'';
-      let txt=p.text||p.content||'';
-      let when=p.time||p.created_at||'';
-      let mediaHtml='';
-      if(media){
-        if(type==='videos'){ mediaHtml='<video src="'+media+'" controls style="width:100%"></video>'; }
-        else{ mediaHtml='<img src="'+media+'" style="width:100%;border-radius:10px">'; }
-      }
-      html=html+'<div class="card" style="display:block"><small>'+when+'</small><p>'+txt+'</p>'+mediaHtml+'<button class="btn" onclick="repostCommunity(\''+(p.id||'')+'\')">Repost</button></div>';
-    }
-    box.innerHTML=html;
-  }
-}
-async function repostCommunity(id){
-  await fetch('/api/community/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repost_id:id,type:'reposts',phone:''})});
-  await loadCommunity(); showCTab('reposts');
-}
-function startLive(){
-  let link=document.getElementById('liveLink').value.trim();
-  if(!link) return alert('Paste a live link first');
-  document.getElementById('liveBox').innerHTML='<iframe src="'+link+'" style="width:100%;height:300px;border:0;border-radius:10px" allowfullscreen></iframe>';
-}
-async function goLiveCamera(){
-  try{ let s=await navigator.mediaDevices.getUserMedia({video:true,audio:true}); let v=document.getElementById('liveVideo'); v.srcObject=s; v.style.display='block'; }
-  catch(e){ alert('Allow camera to go live.'); }
-}
+</script></body></html>
 <script>setInterval(()=>{let t=document.querySelector('textarea[placeholder*="Share deals"]');if(!t||document.getElementById('commActions'))return;let d=document.createElement('div');d.id='commActions';d.innerHTML='<button onclick="alert(\'Live coming\')" style="background:#FEE2E2;color:#DC2626;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🔴 Live Video</button> <button onclick="document.getElementById(\'commPhoto\').click()" style="background:#E0F2FE;color:#0369A1;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🖼️ Photo</button> <button onclick="let n=prompt(\'Friend name:\');if(n)alert(\'Friends with \'+n)" style="background:#FEF3C7;color:#92400E;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">👥 Add Friends</button><input type=file id=commPhoto hidden accept=image/*>';t.parentNode.insertBefore(d,t.nextSibling)},1000)</script>
 """
 
@@ -1330,126 +993,3 @@ async def forgot_pw(req: Request):
     except Exception as e:
         print("FORGOT ERROR:", e)
         return {"status":"error","message":"Server error: "+str(e)}
-
-@app.get("/community")
-def community_page():
-    try:
-        with open("static/community.html") as f:
-            return HTMLResponse(f.read())
-    except:
-        return HTMLResponse("<h2>Community page not found - upload static/community.html</h2>")
-# ===== COMMUNITY FULL BACKEND =====
-import json, time
-COMMUNITY_FILE = "community_data.json"
-def _load_comm():
-    try:
-        with open(COMMUNITY_FILE) as f: return json.load(f)
-    except: return {"posts":[],"rooms":[],"chats":[],"follows":[],"likes":[],"notifs":[]}
-def _save_comm(d):
-    with open(COMMUNITY_FILE,"w") as f: json.dump(d,f)
-def _notify(to_phone, msg):
-    d=_load_comm(); d["notifs"].append({"phone":to_phone,"message":msg,"time":time.time()}); _save_comm(d)
-
-@app.get("/community")
-def community_page():
-    try:
-        with open("static/community.html") as f: return HTMLResponse(f.read())
-    except: return HTMLResponse("<h2>Upload static/community.html</h2>")
-
-@app.get("/api/community/posts")
-def get_posts(phone: str = ""):
-    d=_load_comm(); return {"posts": list(reversed(d["posts"]))}
-@app.post("/api/community/posts")
-async def create_post(req: Request):
-    b=await req.json(); d=_load_comm()
-    p={"id":str(int(time.time()*1000)),"phone":b.get("phone"),"name":b.get("phone"),"content":b.get("content",""),"photo":b.get("photo",""),"image_url":b.get("image_url","") or b.get("photo",""),"likes":0,"created_at":time.strftime("%Y-%m-%d %H:%M")}
-    d["posts"].append(p); _save_comm(d)
-    # notify followers
-    for f in d["follows"]:
-        if f.get("friend_phone")==p["phone"]: _notify(f.get("phone"), f"{p['phone']} posted: {p['content'][:60]}")
-    return {"ok":True,"post":p}
-@app.post("/api/community/like")
-async def like_post(req: Request):
-    b=await req.json(); d=_load_comm()
-    for p in d["posts"]:
-        if str(p["id"])==str(b.get("post_id")): p["likes"]=p.get("likes",0)+1; _notify(p["phone"], f"{b.get('phone')} liked your post")
-    _save_comm(d); return {"ok":True}
-@app.post("/api/friends/follow")
-async def follow_user(req: Request):
-    b=await req.json(); d=_load_comm()
-    d["follows"].append({"phone":b.get("phone"),"friend_phone":b.get("friend_phone")}); _save_comm(d)
-    _notify(b.get("friend_phone"), f"{b.get('phone')} started following you")
-    return {"ok":True}
-@app.get("/api/friends/search")
-def search_friends(q: str = "", phone: str = ""):
-    # search in existing posts users + fallback
-    d=_load_comm(); users={}
-    for p in d["posts"]: users[p["phone"]]={"phone":p["phone"],"name":p["phone"]}
-    out=[u for u in users.values() if q.lower() in u["phone"].lower()]
-    return {"users": out}
-@app.get("/api/friends/feed")
-def friends_feed(phone: str = ""):
-    d=_load_comm(); fr=[f["friend_phone"] for f in d["follows"] if f["phone"]==phone]
-    return {"posts":[p for p in reversed(d["posts"]) if p["phone"] in fr]}
-@app.get("/api/live/rooms")
-def live_rooms(): d=_load_comm(); return {"rooms": d["rooms"]}
-@app.post("/api/live/create")
-async def live_create(req: Request):
-    b=await req.json(); d=_load_comm(); r={"id":str(int(time.time())),"title":b.get("title","Live Room"),"host":b.get("phone"),"name":b.get("title","Live Room")}
-    d["rooms"].append(r); _save_comm(d); return {"ok":True,"id":r["id"]}
-@app.get("/api/live/chat")
-def live_chat(room_id: str = ""):
-    d=_load_comm(); return {"messages":[c for c in d["chats"] if str(c.get("room_id"))==str(room_id)]}
-@app.post("/api/live/chat")
-async def live_chat_post(req: Request):
-    b=await req.json(); d=_load_comm(); d["chats"].append({"room_id":b.get("room_id"),"phone":b.get("phone"),"text":b.get("text","")}); _save_comm(d); return {"ok":True}
-@app.get("/api/notifications")
-def notifications(phone: str = ""):
-    d=_load_comm(); return {"notifications": [n for n in reversed(d["notifs"]) if n.get("phone")==phone][:20]}
-# ===== AUTO ADD COMMUNITY BUTTON TO HOME =====
-try:
-    COMMUNITY_BTN = '<a href="/community" style="background:#ea580c;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:700;display:inline-block;margin:8px;">🧡 Community</a>'
-    # Try to inject after <body> if HTML exists
-    if "HTML" in globals():
-        if "<body>" in HTML:
-            HTML = HTML.replace("<body>", "<body>" + COMMUNITY_BTN, 1)
-        else:
-            HTML = COMMUNITY_BTN + HTML
-except Exception as e:
-    print("Community btn inject failed:", e)
-@app.get("/track/{order_id}")
-def track_order(order_id: int):
-    cur.execute("SELECT id, status, total FROM orders WHERE id=?", (order_id,))
-    row = cur.fetchone()
-    if not row:
-        return HTMLResponse("<h2>Order not found</h2><p>Check your order number on WhatsApp 254707780807</p>")
-    
-    steps = ["Received", "Packed", "Rider Left", "Delivered"]
-    status = row[1] or "Received"
-    current = steps.index(status) if status in steps else 0
-    
-    html = ""
-    for i, s in enumerate(steps):
-        done = "✅" if i <= current else "⬜"
-        html += f"<div style='font-size:20px; margin:10px;'>{done} {s}</div>"
-    
-    return HTMLResponse(f"""
-    <div style='font-family:sans-serif; padding:20px; text-align:center;'>
-    <h2>LONMA ORBIT</h2>
-    <h3>Order #{row[0]}</h3>
-    <p>Total: KES {row[2]}</p>
-    {html}
-    <br>
-    <a href='https://wa.me/254707780807?text=Hi LONMA, my order {row[0]} status is {status}' style='background:#25D366; color:white; padding:12px 20px; border-radius:10px; text-decoration:none;'>Ask on WhatsApp</a>
-    </div>
-    """)
-
-@app.post("/admin/update-status")
-def update_status(order_id: int, status: str):
-    cur.execute("UPDATE orders SET status=? WHERE id=?", (status, order_id))
-    conn.commit()
-    cur.execute("SELECT phone FROM orders WHERE id=?", (order_id,))
-    r = cur.fetchone()
-    phone = r[0] if r else ""
-    msg = f"Hi! Your LONMA ORBIT Order #{order_id} is now: {status}. Track it: https://lonma-orbit.onrender.com/track/{order_id}"
-    return {"ok": True, "whatsapp_link": f"https://wa.me/{phone}?text={msg}"}
