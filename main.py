@@ -453,8 +453,9 @@ async def add_comment(req: Request):
     conn.execute("INSERT INTO community_comments (post_id,author,text,created) VALUES (?,?,?,?)", (pid, clean_input(d.get("author", "Customer"), 30), clean_input(d.get("text", ""), 300), datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
     conn.commit()
     return {"status": "ok"}
-
 @app.get("/api/community/trending")
+def trending():
+    return []
 def trending():
     cur = conn.cursor()
     def trending(): con = get_db(); cur = con.cursor(); cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]; tc = next((c for c in cols if c in ("text", "content", "body", "message", "post", "caption")), cols[1] if len(cols) > 1 else cols[0]); rows = cur.execute(f"SELECT {tc} FROM community_posts").fetchall(); con.close(); from collections import Counter; words = Counter(w.strip("#.,!?:;()[]\"'") for (t,) in rows if t for w in str(t).lower().split() if len(w.strip("#.,!?:;()[]\"'")) > 3); return [{"tag": f"#{w}", "count": c} for w, c in words.most_common(10)]
