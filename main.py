@@ -456,17 +456,7 @@ async def add_comment(req: Request):
 @app.get("/api/community/trending")
 def trending():
     return []
-def trending():
-    cur = conn.cursor()
-    def trending(): con = get_db(); cur = con.cursor(); cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]; tc = next((c for c in cols if c in ("text", "content", "body", "message", "post", "caption")), cols[1] if len(cols) > 1 else cols[0]); rows = cur.execute(f"SELECT {tc} FROM community_posts").fetchall(); con.close(); from collections import Counter; words = Counter(w.strip("#.,!?:;()[]\"'") for (t,) in rows if t for w in str(t).lower().split() if len(w.strip("#.,!?:;()[]\"'")) > 3); return [{"tag": f"#{w}", "count": c} for w, c in words.most_common(10)]
-app.get("/api/community/trending")(trending)
-    tags = {}
-    for (t,) in cur.fetchall():
-        for w in t.split():
-            if w.startswith("#"):
-                tags[w] = tags.get(w, 0) + 1
-    sorted_tags = sorted(tags.items(), key=lambda x: -x[1])[:6]
-    return [{"tag": k, "count": v} for k, v in sorted_tags]
+
 
 @app.get("/api/products")
 def prods_api():
