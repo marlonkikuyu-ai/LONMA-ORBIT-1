@@ -245,7 +245,7 @@ async def callback(request: Request):
 def get_posts(phone: str = ""):
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    cur.execute("SELECT id, phone AS author, phone, content, '' AS image, likes, reposts, created FROM community_posts ORDER BY id DESC LIMIT 50")
+    cur.execute("SELECT id, phone AS author, phone, content, '' AS image, likes, 0 AS reposts, created FROM community_posts ORDER BY id DESC LIMIT 50")
     cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]
     text_col = next((c for c in ["text", "content", "body", "message", "post"] if c in cols), None)
     if text_col is None:
