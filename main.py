@@ -457,7 +457,7 @@ async def add_comment(req: Request):
 @app.get("/api/community/trending")
 def trending():
     cur = conn.cursor()
-    cur.execute("SELECT text FROM community_posts")
+    @app.get("/api/community/trending") def trending():     con = get_db()     cur = con.cursor()     # Find what text column actually exists     cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]     text_col = next((c for c in cols if c in ("text", "content", "body", "message", "post", "caption")), cols[1] if len(cols) > 1 else cols[0])     rows = cur.execute(f"SELECT {text_col} FROM community_posts").fetchall()     con.close()     # Simple trending: most common words     from collections import Counter     words = Counter()     for (t,) in rows:         if t:             for w in str(t).lower().split():                 w = w.strip("#.,!?:;()[]\"'")                 if len(w) > 3:                     words[w] += 1     return [{"tag": f"#{w}", "count": c} for w, c in words.most_common(10)]
     tags = {}
     for (t,) in cur.fetchall():
         for w in t.split():
