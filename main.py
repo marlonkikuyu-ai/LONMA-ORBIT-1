@@ -891,6 +891,45 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 <div id="receipt" class="page"><div class="card" style="display:block;text-align:center;padding:24px" id="rcont"></div><button class="btn" onclick="show('products')">Continue Shopping</button></div>
 <div id="about" class="page"><h3>About Lonma Orbit</h3><div class="card" style="display:block"><p style="font-size:14px;color:#475569;line-height:1.7">Lonma Orbit is your trusted beauty & wellness store in Kenya. Glow • Care • Confidence. We deliver quality skincare, haircare and wellness products countrywide, with fast M-Pesa checkout and friendly support.</p><p style="font-size:14px;color:#475569;line-height:1.7">📍 Nairobi, Kenya<br>📞 WhatsApp: 0707780807</p></div></div>
 <div id="contact" class="page"><h3>Contact Us</h3><div class="card" style="display:block"><p style="font-size:14px;color:#475569;line-height:1.7">Need help with an order, delivery or product?</p><p style="font-size:14px;line-height:2">📱 WhatsApp: 0707780807<br>📧 Email: hello@lonmaorbit.co.ke<br>📍 Nairobi, Kenya</p><button class="btn" onclick="window.open('https://wa.me/254707780807','_blank')">Chat on WhatsApp</button></div></div>
+<div id="community" class="page">
+<h3>Community</h3>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+<button class="btn" onclick="showCTab('posts')">Posts</button>
+<button class="btn" onclick="showCTab('reposts')">Reposts</button>
+<button class="btn" onclick="showCTab('photos')">Photos</button>
+<button class="btn" onclick="showCTab('live')">Livestream</button>
+<button class="btn" onclick="showCTab('videos')">Videos</button>
+</div>
+
+<div class="card" style="display:block">
+<input id="cText" placeholder="Share something with the community..." style="width:100%;padding:10px;margin-bottom:8px">
+<input id="cMedia" placeholder="Paste image / video link (optional)" style="width:100%;padding:10px;margin-bottom:8px">
+<select id="cType" style="width:100%;padding:10px;margin-bottom:8px">
+<option value="posts">Post</option>
+<option value="reposts">Repost</option>
+<option value="photos">Photo</option>
+<option value="videos">Video</option>
+</select>
+<button class="btn" onclick="addCommunityPost()" style="width:100%">Post to Community</button>
+</div>
+
+<div id="ctab-posts"></div>
+<div id="ctab-reposts" style="display:none"></div>
+<div id="ctab-photos" style="display:none"></div>
+<div id="ctab-videos" style="display:none"></div>
+
+<div id="ctab-live" style="display:none">
+<div class="card" style="display:block">
+<h4>🔴 Livestream</h4>
+<p>Go live from your phone camera, or paste a YouTube / TikTok Live link below.</p>
+<input id="liveLink" placeholder="Paste Live link (YouTube / TikTok)" style="width:100%;padding:10px;margin-bottom:8px">
+<button class="btn" onclick="startLive()" style="width:100%;margin-bottom:8px">Watch / Join Live</button>
+<video id="liveVideo" controls autoplay playsinline style="width:100%;display:none;background:#000;border-radius:10px"></video>
+<div id="liveBox"></div>
+<button class="btn" onclick="goLiveCamera()" style="width:100%;margin-top:8px">🎥 Go Live With My Camera</button>
+</div>
+</div>
+</div>
 <div id="side" class="side">
 <div style="padding:28px 20px 18px;text-align:center;border-bottom:1px solid #EEF2F7"><b style="font-size:18px;letter-spacing:2px">LONMA ORBIT</b><div style="font-size:12px;color:#64748B;margin-top:4px">Glow • Care • Confidence</div><div onclick="closeMenu()" style="position:absolute;top:14px;right:16px;font-size:20px;cursor:pointer">✕</div></div>
 <div class="mi" onclick="closeMenu();showPage('home')"><b>🏠 Home</b></div>
@@ -898,6 +937,7 @@ input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 <div class="mi" onclick="closeMenu();showPage('community')"><b>💬 Community</b></div>
 <div class="mi" onclick="closeMenu();showPage('orders')"><b>📦 My Orders</b></div>
 <div class="mi" onclick="closeMenu();showPage('account')"><b>👤 My Account</b></div>
+<div class="mi" onclick="show('community');closeMenu()">👥 Community</div>
 <div class="mi" onclick="alert('Lonma Orbit - Your trusted online shop in Kenya. Quality products, fast delivery, secure payment.');closeMenu()">ℹ️ About Us</div>
 <div class="mi" onclick="closeMenu();showPage('contact')"><b>📞 Contact</b></div>
 </div>
@@ -1081,6 +1121,58 @@ async function applyPromo(){let code=document.getElementById('promoCode').value.
 function calcTotals(){let sub=0;for(let i of cart)sub+=i.price*i.qty;let disc=Math.round(sub*promoDiscount/100);let area=document.getElementById('area').value;let del=area==='CBD'?150:area==='Upcountry'?350:200;if(sub-disc>=2000)del=0;if(promoCode==='FREEDEL')del=0;let tot=sub-disc+del;return {sub,disc,del,tot};}
 function renderCart(){let cont=document.getElementById('cartItems'),sum=document.getElementById('cartSum'),empty=document.getElementById('emptyCart');if(cart.length===0){cont.innerHTML='';sum.style.display='none';empty.style.display='block';return;}empty.style.display='none';sum.style.display='block';let html='';for(let it of cart){let im=parseImg(it.image);html+=`<div class="card"><div class="pimg" style="width:60px;height:60px;font-size:11px;background:${im.bg}">${im.label}</div><div style="flex:1"><b style="font-size:13px">${it.name}</b><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button onclick="chg(${it.id},-1)" style="width:28px;height:28px;border-radius:50%;border:1px solid #E2E8F0;background:#fff">-</button><span>${it.qty}</span><button onclick="chg(${it.id},1)" style="width:28px;height:28px;border-radius:50%;border:1px solid #E2E8F0;background:#fff">+</button><span style="margin-left:auto;font-weight:800">KSh ${it.price*it.qty}</span></div></div></div>`;}cont.innerHTML=html;let t=calcTotals();document.getElementById('sub').innerText=t.sub;document.getElementById('discFee').innerText='- KSh '+t.disc;document.getElementById('tItems').innerText=cart.reduce((a,b)=>a+b.qty,0);document.getElementById('delFee').innerText=t.del==0?'FREE':'KSh '+t.del;document.getElementById('tot').innerText=t.tot;document.getElementById('pay').innerText=t.tot; setPay(payMethod);}
 function chg(id,d){let f=cart.find(c=>c.id===id);if(!f)return;f.qty+=d;if(f.qty<=0)cart=cart.filter(c=>c.id!==id);save();renderCart();}
+let cPosts = JSON.parse(localStorage.getItem('lonma_community')||'[]');
+function showCTab(t){
+  ['posts','reposts','photos','live','videos'].forEach(x=>{
+    document.getElementById('ctab-'+x).style.display = (x===t?'block':'none');
+  });
+  renderCommunity();
+}
+function addCommunityPost(){
+  let text=document.getElementById('cText').value.trim();
+  let media=document.getElementById('cMedia').value.trim();
+  let type=document.getElementById('cType').value;
+  if(!text && !media) return alert('Write something or paste a link first');
+  cPosts.unshift({text,media,type,time:new Date().toLocaleString()});
+  localStorage.setItem('lonma_community',JSON.stringify(cPosts));
+  document.getElementById('cText').value='';
+  document.getElementById('cMedia').value='';
+  showCTab(type);
+}
+function renderCommunity(){
+  ['posts','reposts','photos','videos'].forEach(type=>{
+    let box=document.getElementById('ctab-'+type);
+    let list=cPosts.filter(p=>p.type===type);
+    if(!list.length){ box.innerHTML='<div class="card" style="display:block">No '+type+' yet. Be the first to post!</div>'; return; }
+    box.innerHTML=list.map((p,i)=>`
+      <div class="card" style="display:block">
+        <small>${p.time}</small>
+        <p>${p.text||''}</p>
+        ${p.media ? (p.type==='videos' ? `<video src="${p.media}" controls style="width:100%"></video>` : `<img src="${p.media}" style="width:100%;border-radius:10px">`) : ''}
+        <button class="btn" onclick="repostCommunity(${cPosts.indexOf(p)})">🔁 Repost</button>
+      </div>`).join('');
+  });
+}
+function repostCommunity(idx){
+  let p={...cPosts[idx], type:'reposts', time:new Date().toLocaleString()};
+  cPosts.unshift(p);
+  localStorage.setItem('lonma_community',JSON.stringify(cPosts));
+  showCTab('reposts');
+  alert('Reposted!');
+}
+function startLive(){
+  let link=document.getElementById('liveLink').value.trim();
+  if(!link) return alert('Paste a live link first');
+  document.getElementById('liveBox').innerHTML=`<iframe src="${link}" style="width:100%;height:300px;border:0;border-radius:10px" allowfullscreen></iframe>`;
+}
+async function goLiveCamera(){
+  try{
+    let stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    let v=document.getElementById('liveVideo');
+    v.srcObject=stream; v.style.display='block';
+    alert('You are LIVE from your camera. Others can see this on your device. For public live, use YouTube Live link above.');
+  }catch(e){ alert('Camera permission denied. Allow camera to go live.'); }
+}
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.bottom div').forEach(b=>b.classList.remove('active'));let btn=document.getElementById('b-'+id);if(btn)btn.classList.add('active');if(id==='cart')renderCart();if(id==='account')loadCustomerDashboard();if(id==='wishlist')renderWishlist();if(id==='community')loadCommunity();if(id==='appearance')applyAppear();closeMenu();window.scrollTo(0,0);}
 async function loadP(){let r=await fetch('/api/products');all=await r.json();render(all);renderWishlist();}
 async function verify(){let c=document.getElementById('vcode').value.trim();let r=await fetch('/api/verify/'+c);let d=await r.json();document.getElementById('vres').innerText=d.valid?'Authentic: '+d.product.name:'Invalid Code';}
