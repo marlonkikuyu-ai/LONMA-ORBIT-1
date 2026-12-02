@@ -241,14 +241,39 @@ async def callback(request: Request):
     except Exception:
         return {"ResultCode": 0, "ResultDesc": "Accepted"}
 @app.get("/api/community/posts")
+@app.get("/api/community/posts")
 def get_posts(phone: str = ""):
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
-    cur.execute("SELECT id, phone AS author, phone, text, image, likes, reposts, created FROM community_posts ORDER BY id DESC LIMIT 50")
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]
+    text_col = next((c for c in ["text", "content", "body", "message", "post"] if c in cols), None)
+    if text_col is None:
+        return {"posts": []}
+    image_col = "image" if "image" in cols else "'' AS image"
+    likes_col = "likes" if "likes" in cols else "0 AS likes"
+    reposts_col = "reposts" if "reposts" in cols else "0 AS reposts"
+    created_col = "created" if "created" in cols else "'' AS created"
+    cur.execute(f"SELECT id, phone AS author, phone, {text_col} AS text, {image_col}, {likes_col}, {reposts_col}, {created_col} FROM community_posts ORDER BY id DESC LIMIT 50")
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
-    return rows
+    return {"posts": rows}@app.get("/api/community/posts")
+def get_posts(phone: str = ""):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(community_posts)")]
+    text_col = next((c for c in ["text", "content", "body", "message", "post"] if c in cols), None)
+    if text_col is None:
+        return {"posts": []}
+    image_col = "image" if "image" in cols else "'' AS image"
+    likes_col = "likes" if "likes" in cols else "0 AS likes"
+    reposts_col = "reposts" if "reposts" in cols else "0 AS reposts"
+    created_col = "created" if "created" in cols else "'' AS created"
+    cur.execute(f"SELECT id, phone AS author, phone, {text_col} AS text, {image_col}, {likes_col}, {reposts_col}, {created_col} FROM community_posts ORDER BY id DESC LIMIT 50")
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return {"posts": rows}
     # Follows stored in DB so they survive redeploy
 try:
     conn.execute("CREATE TABLE IF NOT EXISTS community_follows (follower TEXT, following TEXT, UNIQUE(follower, following))")
