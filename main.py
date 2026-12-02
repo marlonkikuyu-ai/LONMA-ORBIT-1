@@ -912,6 +912,8 @@ function closeMenu(){document.getElementById('side').classList.remove('open');do
 function openWA(){let msg=encodeURIComponent('Hi LONMA ORBIT. I want to order.');window.open('https://wa.me/254707780807://https://wa.me/254707780807/254707780807/254?text='+msg,'_blank');}
 function orderViaWA(){let txt='Hi LONMA. I want to order:\\n';for(let i of cart)txt+=i.name+' x'+i.qty+' = KSh '+(i.price*i.qty)+'\\n';txt+='Total: KSh '+document.getElementById('tot').innerText;window.open('https://wa.me/254707780807?text='+encodeURIComponent(txt),'_blank');}
 function getUser(){try{return JSON.parse(localStorage.getItem('lonma_user')||'null');}catch(e){return null;}}
+function checkLoginOnLoad(){let p=new URLSearchParams(location.search);let t=p.get('token');if(t){try{let u=JSON.parse(atob(t.split('.')[1]));localStorage.setItem('lonma_user',JSON.stringify(u));}catch(e){}}let u=getUser();if(u){let o=document.getElementById('out');let i=document.getElementById('in');if(o)o.style.display='none';if(i)i.style.display='block';}history.replaceState({},'',location.pathname);}
+window.addEventListener('load',checkLoginOnLoad);
 function formatText(t){return t.replace(/#(\\w+)/g,'<span class="hashtag">#$1</span>');}
 function avatarLetter(name){return (name||'L').charAt(0).toUpperCase();}
 async function loadHealth(){
