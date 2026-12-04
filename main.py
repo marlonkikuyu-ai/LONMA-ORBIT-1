@@ -1,4 +1,4 @@
-from fastapi==0.115.14 import FastAPI, Request, HTTPException, Depends
+from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os, sqlite3, json, datetime, requests, base64, time, re, random, hashlib, hmac, secrets
