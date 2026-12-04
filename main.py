@@ -1,3 +1,7 @@
+import os
+os.environ["FASTAPI_TELEMETRY_ENABLED"] = "false"
+os.environ["DO_NOT_TRACK"] = "1"
+from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
