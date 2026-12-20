@@ -1084,7 +1084,7 @@ async function doReset(){
   document.getElementById('fpMsg2').innerText=d.message;
   if(d.status==='ok'){ setTimeout(()=>show('account'),1200); }
 }
-async function loadCommunity(){
+async async function loadCommunity(){   var feed=document.getElementById('communityFeed');   if(!feed) return;   try{     var r=await fetch('/api/community');     var d=await r.json();     if(d && d.posts && d.posts.length){       feed.innerHTML=d.posts.map(p=>'<div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:14px;margin:10px 0"><b>'+(p.user||'@User')+'</b><div style="margin-top:6px">'+(p.text||'')+'</div></div>').join('');       return;     }   }catch(e){}   var local=JSON.parse(localStorage.getItem('lonma_posts')||'[]');   var demo=[     {user:'@DivaKenya',text:'Just tried the new Detrex soap - love the glow!'},     {user:'@NairobiDeals',text:'Who got the Earbuds? Worth it?'}   ];   var posts=local.length?local:demo;   feed.innerHTML=posts.map(p=>'<div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:14px;margin:10px 0"><b>'+(p.user||'@You')+'</b><div style="margin-top:6px">'+p.text+'</div></div>').join(''); }(){
   let u=getUser(); let phone=u?u.phone:'';
   let r=await fetch('/api/community/posts?phone='+encodeURIComponent(phone)); feedCache=await r.json();
   let tr=await fetch('/api/community/trending'); let trends=await tr.json();
