@@ -179,6 +179,23 @@ conn.execute("CREATE TABLE IF NOT EXISTS s (code TEXT PRIMARY KEY, discount INTE
 conn.execute("CREATE TABLE IF NOT EXISTS _posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT, phone TEXT, text TEXT, image TEXT, likes INTEGER DEFAULT 0, reposts INTEGER DEFAULT 0, created TEXT)")
 conn.execute("CREATE TABLE IF NOT EXISTS community_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER, author TEXT, text TEXT, created TEXT)")
 conn.execute("CREATE TABLE IF NOT EXISTS community_likes (post_id INTEGER, phone TEXT, UNIQUE(post_id, phone))")
+# AUTO-SEED - if products empty, add them back
+try:
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM products")
+    if c.fetchone()[0] == 0:
+        seeds = [
+            ("Detrex Body Wash", 850, "DET001", "", "Bath & Body", 50),
+            ("Diva Lotion", 1200, "DIV001", "", "Skincare", 50),
+            ("LONMA Glow Serum", 1500, "LON002", "", "Skincare", 30),
+            ("Detrex Soap Bar", 450, "DET002", "", "Bath & Body", 100),
+            ("Diva Perfume", 2500, "DIV002", "", "Fragrance", 20),
+            ("LONMA Hair Oil", 950, "LON003", "", "Hair Care", 40),
+        ]
+        c.executemany("INSERT INTO products (name,price,code,image,category,stock) VALUES (?,?,?,?,?,?)", seeds)
+        conn.commit()
+except Exception as e:
+    print("seed error", e)
 cur = conn.cursor()
 try:
     cur.execute("ALTER TABLE orders ADD COLUMN pay_method TEXT")
