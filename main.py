@@ -503,6 +503,10 @@ def trending():
     return []
 
 
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "LONMA ORBIT", "version": "16.0"}
+
 @app.get("/api/products")
 def prods_api():
     cur = conn.cursor()
