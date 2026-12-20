@@ -880,14 +880,11 @@ async def log(req: Request):
 
 HTML="""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LONMA ORBIT - <div style="text-align:center;padding:28px 20px 18px;background:#fff"> <div style="width:92px;height:92px;margin:0 auto 14px;border-radius:50%;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.10)"> <img src="/logo.png" style="width:100%;height:100%;object-fit:cover"> </div> <div style="font-size:22px;font-weight:800;letter-spacing:1.5px;color:#0f1e3a">LONMA ORBIT</div> <div style="font-size:13px;color:#8a94a6;margin-top:4px">Nairobi, Kenya</div> <div style="margin:16px auto 0;width:36px;height:3px;background:#00b4c8;border-radius:99px"></div> </div></title><style>
 :root{--teal:#0A9EBB;--dark:#0F172A;--line:#E2E8F0;--muted:#64748B;--bg:#F8FAFC;--card:#FFFFFF;--text:#0F172A}*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
-body.dark{--bg:#0F172A;--card:#1E293B;--text:#F8FAFC;--line:#334155;--muted:#94A3B8}
-body.dark .nav,body.dark .side,body.dark .bottom,body.dark .card,body.dark .statbox{ background:#1E293B !important; color:#F8FAFC !important; border-color:#334155 !important}
-body.dark .search-box,body.dark input,body.dark select,body.dark textarea{ background:#0F172A !important; color:#fff !important; border-color:#334155 !important}
-body.dark .chip{ background:#1E293B !important; color:#fff !important; border-color:#334155 !important}
 body.dark .mi:hover{ background:#0F172A !important}
 body.dark .pill{ background:#0F172A !important; color:#fff !important}
 body.theme-pink{--teal:#EC4899} body.theme-green{--teal:#16A34A} body.theme-orange{--teal:#EA580C} body.theme-purple{--teal:#7C3AED} body.theme-gold{--teal:#B45309}
 body.font-small{font-size:13px} body.font-large{font-size:17px} body.font-large .card{padding:18px}
+body{background:#F1F5F9 !important;color:#0F172A !important}.nav{background:#fff !important}.cat-chips{display:flex !important;flex-direction:row !important;gap:8px !important;overflow-x:auto !important;white-space:nowrap}.chip{flex-shrink:0 !important}#plist{display:grid !important;grid-template-columns:1fr !important;gap:10px !important}.card{background:#fff !important;border-radius:14px !important;margin:0 !important}@media(min-width:768px){.page{max-width:1100px !important}#plist{grid-template-columns:repeat(3,1fr) !important}}
 .nav{position:fixed;top:0;width:100%;background:var(--card);z-index:1000;border-bottom:1px solid var(--line)}.nav-top{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;height:60px}
 .logo{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0}
 .logo img{width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;transition:transform .6s cubic-bezier(.34,1.56,.64,1);border:1px solid #E2E8F0}
