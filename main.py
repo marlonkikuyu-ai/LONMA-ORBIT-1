@@ -143,20 +143,25 @@ def save_order(order_no, name, raw, area, loc, cart, amount, method):
     conn.commit()
 
 # ============ 4. PAGES ============
-@app.get("/")
-def root(): return FileResponse("index.html")
-@app.get("/home")
-def home(): return FileResponse("index.html")
-@app.get("/login.html")
-def login_page(): return FileResponse("login.html")
-@app.get("/index.html")
-def index_html(): return FileResponse("index.html")
-@app.get("/track/{order_no}")
-def track_page(order_no: str): return FileResponse("index.html")
-@app.get("/track")
-def track_page2(): return FileResponse("index.html")
+def serve_index():
+    p = os.path.join(os.path.dirname(__file__), "index.html")
+    if os.path.exists(p):
+        return FileResponse(p)
+    return HTMLResponse("<h2>LONMA ORBIT - Updating...</h2><p>index.html not created yet. Create Part 2 file.</p>", status_code=200)
 
-# ============ 5. AUTH ============
+@app.get("/")
+def root(): return serve_index()
+@app.get("/home")
+def home(): return serve_index()
+@app.get("/login.html")
+def login_page(): return serve_index()
+@app.get("/index.html")
+def index_html(): return serve_index()
+@app.get("/track/{order_no}")
+def track_page(order_no: str): return serve_index()
+@app.get("/track")
+def track_page2(): return serve_index()
+
 @app.get("/auth/google")
 def google_login():
     params = {"client_id": GOOGLE_CLIENT_ID, "redirect_uri": GOOGLE_REDIRECT_URI, "response_type": "code", "scope": "openid email profile", "access_type": "offline", "prompt": "consent"}
