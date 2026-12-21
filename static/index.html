@@ -1,27 +1,24 @@
 <body>
-<style>body{visibility:hidden}</style>
 <script>
- const _p = new URLSearchParams(location.search);
+const _p = new URLSearchParams(location.search);
 const _t = _p.get('token');
-if (_t) {
-  localStorage.setItem('token', _t);
-  history.replaceState({}, '', '/');
-}
+if(_t){ localStorage.setItem('lonma_token', _t); history.replaceState({}, '', '/'); }
 async function forceCheck(){
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem('lonma_token');
   if(!token){ window.location.href='/login.html'; return; }
   try{
     const r = await fetch('/api/auth/me',{headers:{'Authorization':'Bearer '+token}});
-    if(!r.ok){ localStorage.clear(); window.location.href='/login.html'; return; }
-    // Logged in - show page
+    const d = await r.json();
+    if(!d.ok){ localStorage.removeItem('lonma_token'); window.location.href='/login.html'; return; }
     document.body.style.visibility='visible';
-  }catch(e){ localStorage.clear(); window.location.href='/login.html'; }
+  }catch(e){ window.location.href='/login.html'; }
 }
 forceCheck();
 function logout(){
-  fetch('/api/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+localStorage.getItem('token')}});
-  localStorage.clear();
+  fetch('/api/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+localStorage.getItem('lonma_token')}});
+  localStorage.removeItem('lonma_token');
   window.location.href='/login.html';
 }
 </script>
-<!-- rest of your site below -->
+<style>body{visibility:hidden}</style>
+<!-- rest of site below -->
