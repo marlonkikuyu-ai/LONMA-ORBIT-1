@@ -1,24 +1,117 @@
-<body>
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LONMA ORBIT - Kenya</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:#F8FAFC;color:#0F172A}
+.nav{position:fixed;top:0;width:100%;background:#fff;z-index:1000;border-bottom:1px solid #E2E8F0}
+.nav-top{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;height:60px}
+.logo{font-weight:900;font-size:16px;cursor:pointer}.logo small{display:block;font-size:9px;letter-spacing:2px;color:#64748B}
+.pill{padding:9px 14px;border-radius:30px;font-weight:700;font-size:12px;cursor:pointer;border:1px solid #E2E8F0;background:#fff}.pill-dark{background:#0F172A;color:#fff}
+.search-wrap{padding:0 16px 10px}.search-box{background:#F1F5F9;border-radius:12px;height:46px;display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid #E2E8F0}.search-box input{border:none;outline:none;background:transparent;flex:1;font-size:14px}
+.cat-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 14px 12px}.chip{background:#fff;border:1px solid #E2E8F0;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.chip.active{background:#0F172A;color:#fff}
+.page{display:none;padding:168px 14px 92px;max-width:480px;margin:0 auto}.page.active{display:block}
+.banner{background:linear-gradient(135deg,#0A9EBB,#0F172A);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
+.card{background:#fff;border-radius:16px;padding:14px;margin:10px 0;border:1px solid #EEF2F7;display:flex;gap:12px}.card.block{display:block}
+.pimg{width:84px;height:84px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;text-align:center;background:linear-gradient(135deg,#0EA5E9,#6366F1)}
+.btn{background:#0A9EBB;color:#fff;border:none;padding:13px;border-radius:12px;width:100%;font-weight:700;cursor:pointer;font-size:14px}
+input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #E2E8F0;margin:6px 0;font-size:14px}
+.bottom{position:fixed;bottom:0;width:100%;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:space-around;padding:10px 0;z-index:1000}.bottom div{font-size:11px;text-align:center;flex:1;cursor:pointer;color:#94A3B8;font-weight:700}.bottom div.active{color:#0F172A}
+.wa{position:fixed;bottom:84px;right:12px;background:#0A9EBB;color:#fff;padding:10px 14px;border-radius:20px;font-size:11px;font-weight:800;z-index:900;cursor:pointer}
+.side{position:fixed;top:0;left:-320px;width:300px;height:100%;background:#fff;z-index:2000;transition:left .3s;overflow-y:auto}.side.open{left:0}.overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);z-index:1999}.overlay.open{display:block}
+.mi{display:flex;gap:14px;padding:14px 20px;cursor:pointer}.mi b{font-size:14px}
+</style></head><body>
+
+<div class="nav"><div class="nav-top"><div class="logo" onclick="openMenu()">LONMA ORBIT<small>Kenya</small></div><div style="display:flex;gap:8px"><div class="pill" onclick="show('wishlist')">Saved <span id="wishCount">0</span></div><div class="pill pill-dark" onclick="show('cart')">CART <span id="cartCount">0</span></div></div></div>
+<div class="search-wrap"><div class="search-box"><span style="font-size:12px;font-weight:800;cursor:pointer" onclick="openMenu()">MENU</span><input id="searchInput" placeholder="Search products..." oninput="filterProducts()"></div></div>
+<div class="cat-chips"><div class="chip active" onclick="filterCat('All',this)">All</div><div class="chip" onclick="filterCat('Electronics',this)">Electronics</div><div class="chip" onclick="filterCat('Food',this)">Food</div><div class="chip" onclick="filterCat('Fashion',this)">Fashion</div><div class="chip" onclick="filterCat('Skincare',this)">Skincare</div><div class="chip" onclick="filterCat('Health',this)">Health</div><div class="chip" onclick="filterCat('Baby',this)">Baby</div><div class="chip" onclick="filterCat('Sports',this)">Sports</div></div></div>
+
+<div class="wa" onclick="openWA()">CHAT WITH US</div>
+<div class="overlay" id="overlay" onclick="closeMenu()"></div>
+<div class="side" id="side"><div style="padding:20px"><b style="font-size:18px">LONMA ORBIT</b><div style="font-size:12px;color:#64748B">Nairobi • Fast Delivery • Secure</div></div>
+<div class="mi" onclick="show('products');closeMenu()"><b>Home</b></div><div class="mi" onclick="show('wishlist');closeMenu()"><b>Wishlist</b></div><div class="mi" onclick="show('cart');closeMenu()"><b>Cart</b></div><div class="mi" onclick="show('track');closeMenu()"><b>Track Order</b></div><div class="mi" onclick="show('community');closeMenu()"><b>Community</b></div><div class="mi" onclick="show('account');closeMenu()"><b>Profile</b></div><div class="mi" onclick="show('terms');closeMenu()"><b>Terms</b></div><div class="mi" onclick="openWA()"><b>WhatsApp Us</b></div><div class="mi" onclick="logout()"><b>Log Out</b></div></div>
+
+<div id="products" class="page active"><div class="banner"><div><div style="font-size:20px;font-weight:900">LONMA ORBIT</div><div style="font-size:12px;opacity:.85">Nairobi • Fast Delivery • Secure Payment</div></div><div style="font-size:38px">✦</div></div><div id="plist">Loading products...</div></div>
+
+<div id="community" class="page"><h2 style="margin:0 0 4px">Community</h2><p style="color:#64748B;font-size:13px">Friends • Posts • Reviews • Live</p>
+<div class="card block"><b>Share something</b><textarea id="commText" placeholder="Share your review, deal or question..." style="min-height:70px"></textarea><button class="btn" onclick="sendPost()">Post to Community</button></div>
+<div class="card block"><b>Friends</b><div style="display:flex;gap:8px"><input id="friendHandle" placeholder="Enter @handle" style="margin:0"><button class="btn" style="width:auto;padding:12px 18px" onclick="addFriend()">+ Add</button></div><div id="friendMsg" style="font-size:12px;color:#16A34A;margin-top:6px"></div></div>
+<div id="commFeed"><div class="card block" style="text-align:center;color:#64748B">Loading posts...</div></div></div>
+
+<div id="cart" class="page"><h3>Cart</h3><div id="cartItems"></div><div id="cartSum" style="display:none"><div class="card block"><input id="custName" placeholder="Full Name"><input id="phone" placeholder="Phone 07..."><select id="area"><option value="">Select Area</option><option value="CBD">CBD - 150</option><option value="Westlands">Westlands - 200</option><option value="Upcountry">Upcountry - 350</option></select><textarea id="loc" placeholder="Exact location / building"></textarea><button class="btn" onclick="checkout()">Pay with M-Pesa</button><p id="ps" style="text-align:center;font-size:13px"></p></div></div><div id="emptyCart" class="card block" style="text-align:center"><h4>Your cart is empty</h4><button class="btn" onclick="show('products')">Start Shopping</button></div></div>
+
+<div id="wishlist" class="page"><h3>My Wishlist</h3><div id="wishList"></div></div>
+<div id="track" class="page"><h3>Track Order</h3><div class="card block"><input id="trackNo" placeholder="Enter order number e.g. LONMA123456"><button class="btn" onclick="trackOrder()">Track Order</button><div id="trackRes" style="margin-top:14px"></div></div></div>
+<div id="account" class="page"><div class="card block"><h4>Create Account</h4><input id="rn" placeholder="Full name"><input id="rp" placeholder="07xxxxxxxx"><input id="rpass" type="password" placeholder="Password (min 4 chars)"><button class="btn" onclick="register()">Create Account</button><p id="rs"></p></div><div class="card block"><h4>Sign In</h4><input id="lp" placeholder="07xxxxxxxx"><input id="lpass" type="password" placeholder="Password"><button class="btn" onclick="login()">Sign In</button><p id="ls"></p></div><div style="text-align:center;margin-top:12px"><button class="btn" style="background:#fff;color:#0F172A;border:1px solid #E2E8F0" onclick="window.location.href='/auth/google'">Continue with Google</button></div></div>
+<div id="terms" class="page"><h3>Terms & Conditions</h3><div class="card block" style="line-height:1.7;font-size:13px"><p>LONMA ORBIT is an online supermarket in Kenya. Prices in KSh. Delivery CBD 150, Westlands 200, Upcountry 350. FREE delivery for orders KSh 2000+.</p><p>We accept M-Pesa, Airtel Money and Card. Be respectful in Community. No spam, no fake reviews.</p></div></div>
+
+<div class="bottom"><div id="b-products" class="active" onclick="show('products')">Home</div><div id="b-community" onclick="show('community')">Community</div><div id="b-cart" onclick="show('cart')">Cart</div><div id="b-orders" onclick="show('orders')">Orders</div></div>
+<div id="orders" class="page"><h3>Orders</h3><div style="display:flex;gap:8px"><input id="phLookup" placeholder="Enter phone 07..."><button class="btn" style="width:auto;padding:10px 20px" onclick="loadOrders()">Load</button></div><div id="olist"></div></div>
+
 <script>
-const _p = new URLSearchParams(location.search);
-const _t = _p.get('token');
-if(_t){ localStorage.setItem('lonma_token', _t); history.replaceState({}, '', '/'); }
-async function forceCheck(){
-  const token = localStorage.getItem('lonma_token');
-  if(!token){ window.location.href='/login.html'; return; }
-  try{
-    const r = await fetch('/api/auth/me',{headers:{'Authorization':'Bearer '+token}});
-    const d = await r.json();
-    if(!d.ok){ localStorage.removeItem('lonma_token'); window.location.href='/login.html'; return; }
-    document.body.style.visibility='visible';
-  }catch(e){ window.location.href='/login.html'; }
+let all=[],cart=JSON.parse(localStorage.getItem('lonma_cart')||'[]'),wishlist=JSON.parse(localStorage.getItem('lonma_wish')||'[]'),activeCat='All';
+function getUser(){try{return JSON.parse(localStorage.getItem('lonma_user')||'null')}catch(e){return null}}
+function openMenu(){document.getElementById('side').classList.add('open');document.getElementById('overlay').classList.add('open')}
+function closeMenu(){document.getElementById('side').classList.remove('open');document.getElementById('overlay').classList.remove('open')}
+function openWA(){window.open('https://wa.me/254707780807?text='+encodeURIComponent('Hi LONMA ORBIT. I want to order.'),'_blank')}
+function logout(){localStorage.removeItem('lonma_token');localStorage.removeItem('lonma_user');window.location.href='/login.html'}
+function updateCount(){let c=0;for(let i of cart)c+=i.qty;document.getElementById('cartCount').innerText=c;document.getElementById('wishCount').innerText=wishlist.length}
+function save(){localStorage.setItem('lonma_cart',JSON.stringify(cart));updateCount()}
+
+function show(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  var pg=document.getElementById(p); if(pg) pg.classList.add('active');
+  document.querySelectorAll('.bottom div').forEach(el=>el.classList.remove('active'));
+  var b=document.getElementById('b-'+p); if(b) b.classList.add('active');
+  window.scrollTo(0,0);
+  if(p==='community') loadCommunity();
+  if(p==='cart') renderCart();
+  if(p==='wishlist') renderWish();
 }
-forceCheck();
-function logout(){
-  fetch('/api/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+localStorage.getItem('lonma_token')}});
-  localStorage.removeItem('lonma_token');
-  window.location.href='/login.html';
+async function loadProducts(){
+  try{let r=await fetch('/api/products'); all=await r.json();}catch(e){all=[]}
+  renderProducts();
 }
-</script>
-<style>body{visibility:hidden}</style>
-<!-- rest of site below -->
+function renderProducts(){
+  let list=all.filter(p=>(activeCat==='All'||p.category.includes(activeCat))&&p.name.toLowerCase().includes((document.getElementById('searchInput').value||'').toLowerCase()));
+  document.getElementById('plist').innerHTML=list.length?list.map(p=>'<div class="card"><div class="pimg">'+(p.image||'LONMA').split('|')[0]+'</div><div style="flex:1"><b>'+p.name+'</b><div style="color:#64748B;font-size:12px">'+p.category+' • Stock '+p.stock+'</div><div style="font-weight:900;margin-top:6px">KSh '+p.price+'</div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="padding:9px" onclick="addCart('+p.id+')">Add to Cart</button><button class="btn" style="padding:9px;background:#fff;color:#0F172A;border:1px solid #E2E8F0" onclick="toggleWish('+p.id+')">♡</button></div></div></div>').join(''):'<p>No products found</p>';
+}
+function filterCat(c,el){activeCat=c;document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));if(el)el.classList.add('active');renderProducts()}
+function filterProducts(){renderProducts()}
+function addCart(id){let p=all.find(x=>x.id===id);if(!p)return;let e=cart.find(x=>x.id===id);if(e)e.qty++;else cart.push({id:p.id,name:p.name,price:p.price,qty:1});save();alert('Added to cart')}
+function toggleWish(id){let i=wishlist.indexOf(id);if(i>=0)wishlist.splice(i,1);else wishlist.push(id);localStorage.setItem('lonma_wish',JSON.stringify(wishlist));updateCount();renderWish()}
+function renderWish(){document.getElementById('wishList').innerHTML=wishlist.length?wishlist.map(id=>{let p=all.find(x=>x.id===id);return p?'<div class="card"><b>'+p.name+'</b> - KSh '+p.price+'</div>':''}).join(''):'<p>No saved items</p>'}
+function renderCart(){
+  let box=document.getElementById('cartItems');let sum=document.getElementById('cartSum');let empty=document.getElementById('emptyCart');
+  if(!cart.length){box.innerHTML='';sum.style.display='none';empty.style.display='block';return}
+  empty.style.display='none';sum.style.display='block';
+  let tot=0;box.innerHTML=cart.map((it,i)=>{tot+=it.price*it.qty;return '<div class="card"><div style="flex:1"><b>'+it.name+'</b><div>KSh '+it.price+' x '+it.qty+'</div></div><button class="btn" style="width:auto" onclick="cart.splice('+i+',1);save();renderCart()">Remove</button></div>'}).join('')+'<div class="card block"><b>Total: KSh '+tot+'</b></div>';
+}
+async function checkout(){
+  let name=document.getElementById('custName').value,phone=document.getElementById('phone').value,area=document.getElementById('area').value,loc=document.getElementById('loc').value;
+  if(!name||!phone) return alert('Enter name + phone');
+  let tot=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  document.getElementById('ps').innerText='Sending STK...';
+  let r=await fetch('/mpesa/stkpush',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,phone:phone,area:area,location:loc,cart:cart,amount:tot})});
+  let d=await r.json(); document.getElementById('ps').innerText=d.message||'Order saved';
+  if(d.order_no){cart=[];save();renderCart()}
+}
+async function loadCommunity(){
+  var feed=document.getElementById('commFeed'); if(!feed) return;
+  try{var r=await fetch('/api/community/posts');var d=await r.json();var posts=d.posts||[];
+    if(posts.length){feed.innerHTML=posts.map(p=>'<div class="card block"><b>'+(p.author||p.phone||'@User')+'</b> <span style="color:#94A3B8;font-size:11px">'+(p.created||'')+'</span><div style="margin-top:6px">'+(p.text||'')+'</div><div style="margin-top:10px;font-size:12px;color:#64748B"><span style="cursor:pointer" onclick="likePost('+p.id+',this)">❤️ '+(p.likes||0)+'</span></div></div>').join('');return}
+  }catch(e){}
+  feed.innerHTML='<div class="card block"><b>@DivaKenya</b><div style="margin-top:6px">Just tried the new Detrex soap - love the glow!</div></div><div class="card block"><b>@NairobiDeals</b><div style="margin-top:6px">Who got the Earbuds? Worth it?</div></div>';
+}
+async function sendPost(){
+  var t=document.getElementById('commText'); if(!t||!t.value.trim()) return alert('Write something first');
+  var user=getUser()||{};
+  try{await fetch('/api/community/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t.value,author:user.name||'Customer',phone:user.phone||''})});}catch(e){}
+  t.value='';loadCommunity();
+}
+async function likePost(id,el){let u=getUser()||{};try{let r=await fetch('/api/community/like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({post_id:id,phone:u.phone||''})});let d=await r.json();let cur=parseInt(el.innerText.replace(/\D/g,''))||0;el.innerText='❤️ '+(d.status==='liked'?cur+1:Math.max(0,cur-1))}catch(e){}}
+function addFriend(){let h=document.getElementById('friendHandle');let m=document.getElementById('friendMsg');if(!h||!h.value.trim())return;if(m)m.innerText='Friend request sent to '+h.value;h.value=''}
+async function register(){let name=document.getElementById('rn').value,phone=document.getElementById('rp').value,pw=document.getElementById('rpass').value;let r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,phone:phone,password:pw})});let d=await r.json();document.getElementById('rs').innerText=d.message||d.status;if(d.status==='ok'){localStorage.setItem('lonma_user',JSON.stringify(d.user));alert('Account created')}}
+async function login(){let phone=document.getElementById('lp').value,pw=document.getElementById('lpass').value;let r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone,password:pw})});let d=await r.json();document.getElementById('ls').innerText=d.message||d.status;if(d.status==='ok'){localStorage.setItem('lonma_user',JSON.stringify(d.user));alert('Welcome '+d.user.name)}}
+async function trackOrder(){let n=document.getElementById('trackNo').value;let r=await fetch('/api/track/'+encodeURIComponent(n));let d=await r.json();document.getElementById('trackRes').innerHTML=d.found?'<b>'+d.order_no+'</b> - '+d.status+' - KSh '+d.total:'<span>Not found</span>'}
+async function loadOrders(){let ph=document.getElementById('phLookup').value;let r=await fetch('/api/orders?phone='+encodeURIComponent(ph));let d=await r.json();document.getElementById('olist').innerHTML=(d||[]).map(o=>'<div class="card block"><b>'+o.order_no+'</b> - '+o.status+' - KSh '+o.total+'</div>').join('')||'No orders'}
+let _tok=new URLSearchParams(location.search).get('token'); if(_tok){localStorage.setItem('lonma_token',_tok);history.replaceState({},'','/')}
+loadProducts(); updateCount();
+</script></body></html>
