@@ -1129,39 +1129,42 @@ async function checkout(){
   if(payMethod==='airtel' && !health.airtel_configured){ document.getElementById('ps').innerText='Airtel Money is temporarily unavailable. Please use M-Pesa.'; return; }
   if(payMethod==='card' && !health.card_configured){ document.getElementById('ps').innerText='Card payment is temporarily unavailable. Please use M-Pesa.'; return; }
   let t=calcTotals();
-  let url='/mpesa/stkpush'; let body={phone,amount:t.tot,cart,name,area,location:loc};
-  if(payMethod==='airtel'){ url='/airtel/stkpush'; document.getElementById('ps').innerText='Sending Airtel Money prompt...'; }
-  else if(payMethod==='card'){ url='/card/pay'; body.card_no=document.getElementById('cardNo').value; body.expiry=document.getElementById('cardExpiry').value; body.cvv=document.getElementById('cardCvv').value; document.getElementById('ps').innerText='Processing secure card payment...'; }
-  else { document.getElementById('ps').innerText='Sending M-Pesa prompt...'; }
-  let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d=await r.json();document.getElementById('ps').innerText=d.message;
-  if(d.status==='ok'){
-    let methodLabel=payMethod==='airtel'?'Airtel Money':payMethod==='card'?'Card / Global Pay':'M-Pesa';
-    myOrders.unshift({order_no:d.order_no,total:t.tot,status:'Pending',created:new Date().toLocaleString()});localStorage.setItem('my_orders',JSON.stringify(myOrders));
-    document.getElementById('rcont').innerHTML=`<h3>${d.order_no}</h3><p>Total KSh ${t.tot} &middot; ${methodLabel} ${promoDiscount?'('+promoDiscount+'% OFF)':''}</p><p style="font-size:12px;color:#64748B">${payMethod==='card'?'Card payment pending confirmation. We will confirm via SMS.':'Check your phone for the payment prompt'}</p><button class="btn" style="margin-top:12px" onclick="document.getElementById('trackNo').value='${d.order_no}';show('track');trackOrder()">Track This Order</button>`;
-    cart=[];promoDiscount=0;localStorage.removeItem('lonma_cart');save();show('receipt');
-  }
-}
-async function loadOrders(){let ph=document.getElementById('phLookup').value.trim();let r=await fetch('/api/orders?phone='+ph);let data=await r.json();document.getElementById('olist').innerHTML=data.map(o=>`<div class="card" style="display:block"><div style="display:flex;justify-content:space-between"><b>${o.order_no}</b><span style="background:#F1F5F9;padding:4px 10px;border-radius:20px;font-size:11px">${o.status}</span></div><div style="margin-top:6px">KSh ${o.total} &middot; ${o.created}</div></div>`).join('');document.getElementById('noOrd').style.display=data.length?'none':'block';}
-function switchAdminTab(tab,el){document.querySelectorAll('.dtab').forEach(t=>t.classList.remove('active'));el.classList.add('active');document.getElementById('aOrdersList').style.display=tab==='orders'?'block':'none';document.getElementById('aCustList').style.display=tab==='customers'?'block':'none';document.getElementById('aStockList').style.display=tab==='stock'?'block':'none';document.getElementById('aAdd').style.display=tab==='add'?'block':'none';}
-async function adminLogin(){let p=document.getElementById('apass').value;let r=await fetch('/api/admin/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});let d=await r.json();document.getElementById('ast').innerText=d.message||'';if(d.status==='ok'){adminPass=p;document.getElementById('adminLoginBox').style.display='none';document.getElementById('acont').style.display='block';let r2=await fetch('/api/admin/dashboard?password='+encodeURIComponent(p));adminData=await r2.json();document.getElementById('aSales').innerText='KSh '+adminData.total_sales;document.getElementById('aOrders').innerText=adminData.total_orders;document.getElementById('aCust').innerText=adminData.total_customers;document.getElementById('aProd').innerText=adminData.total_products;document.getElementById('aPosts').innerText=adminData.total_posts;document.getElementById('aOrdersList').innerHTML=adminData.orders.map(o=>`<div class="card" style="display:block"><div style="display:flex;justify-content:space-between"><b>${o.order_no}</b><span style="font-size:11px;background:#F0F9FB;padding:4px 8px;border-radius:10px">${o.pay_method||'M-Pesa'}</span><select onchange="changeStatus('${o.order_no}',this.value)" style="width:auto;padding:6px;margin:0;font-size:11px"><option ${o.status==='Pending'?'selected':''}>Pending</option><option ${o.status==='PAID'?'selected':''}>PAID</option><option ${o.status==='Shipped'?'selected':''}>Shipped</option><option ${o.status==='Delivered'?'selected':''}>Delivered</option></select></div><div style="font-size:12px;margin-top:6px">${o.name} &middot; ${o.phone}<br>KSh ${o.total} &middot; ${o.created}</div></div>`).join('')||'No orders';document.getElementById('aCustList').innerHTML=adminData.customers.map(c=>`<div class="card" style="display:block"><b>${c.name}</b><div style="font-size:12px;color:#64748B">${c.phone} &middot; ${c.orders} orders &middot; Spent KSh ${c.spent}</div></div>`).join('')||'No customers';document.getElementById('aStockList').innerHTML=adminData.products.map(p=>`<div class="card" style="display:block"><div style="display:flex;justify-content:space-between"><b style="font-size:13px">${p.name}</b><span style="font-weight:800;color:${p.stock<=8?'#EF4444':'#16A34A'}">${p.stock} left</span></div><div style="font-size:12px;color:#64748B">${p.category} &middot; KSh ${p.price}</div><button style="margin-top:8px;background:#FEE2E2;border:none;padding:6px 12px;border-radius:10px;font-size:11px" onclick="deleteProduct(${p.id})">Delete</button></div>`).join('');}}
-async function changeStatus(order_no,status){await fetch('/api/admin/update_status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adminPass,order_no,status})});}
-async function addProduct(){let name=document.getElementById('npName').value,price=document.getElementById('npPrice').value,code=document.getElementById('npCode').value,cat=document.getElementById('npCat').value,stock=document.getElementById('npStock').value;let r=await fetch('/api/admin/add_product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adminPass,name,price,code,category:cat,stock})});let d=await r.json();document.getElementById('npMsg').innerText=d.status==='ok'?'Added. Refresh page.':'Error';if(d.status==='ok')loadP();}
-async function deleteProduct(id){if(!confirm('Delete this product?'))return;await fetch('/api/admin/delete_product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adminPass,id})});adminLogin();}
-async function loadCustomerDashboard(){let u=getUser();if(!u){document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';return;}document.getElementById('out').style.display='none';document.getElementById('in').style.display='block';document.getElementById('an').innerText='Welcome, '+u.name;document.getElementById('ap').innerText=u.phone;let r=await fetch('/api/customer/dashboard?phone='+encodeURIComponent(u.phone));let d=await r.json();document.getElementById('cOrders').innerText=d.total_orders;document.getElementById('cSpent').innerText='KSh '+d.total_spent;document.getElementById('cPoints').innerText=d.points;document.getElementById('cPhone').innerText=d.phone;document.getElementById('cList').innerHTML=d.orders.map(o=>`<div class="card" style="display:block"><div style="display:flex;justify-content:space-between"><b>${o.order_no}</b><span style="background:#F1F5F9;padding:4px 10px;border-radius:20px;font-size:11px">${o.status}</span></div><div style="margin-top:6px">KSh ${o.total} &middot; ${o.created}</div></div>`).join('')||'<div class="card" style="display:block;text-align:center">No orders yet</div>';}
-async function register(){let name=document.getElementById('rn').value.trim(),phone=document.getElementById('rp').value.trim(),pass=document.getElementById('rpass').value.trim();let r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,password:pass})});let d=await r.json();document.getElementById('rs').innerText=d.status==='ok'?'Account created - password encrypted':'Error: '+ (d.message||'');if(d.status==='ok'){localStorage.setItem('lonma_user',JSON.stringify(d.user));loadCustomerDashboard();}}
-async function login(){let phone=document.getElementById('lp').value.trim(),pass=document.getElementById('lpass').value.trim();let r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password:pass})});let d=await r.json();document.getElementById('ls').innerText=d.status==='ok'?'Welcome back':'Wrong credentials';if(d.status==='ok'){localStorage.setItem('lonma_user',JSON.stringify(d.user));loadCustomerDashboard();}}
-function logout(){localStorage.removeItem('lonma_user');document.getElementById('out').style.display='block';document.getElementById('in').style.display='none';}
-document.getElementById('area')?.addEventListener('change',renderCart);
-applyAppear(); loadHealth(); loadP();updateCount();loadCustomerDashboard();
-</script></body></html>
-<script>setInterval(()=>{let t=document.querySelector('textarea[placeholder*="Share deals"]');if(!t||document.getElementById('commActions'))return;let d=document.createElement('div');d.id='commActions';d.innerHTML='<button onclick="alert(\'Live coming\')" style="background:#FEE2E2;color:#DC2626;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🔴 Live Video</button> <button onclick="document.getElementById(\'commPhoto\').click()" style="background:#E0F2FE;color:#0369A1;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">🖼️ Photo</button> <button onclick="let n=prompt(\'Friend name:\');if(n)alert(\'Friends with \'+n)" style="background:#FEF3C7;color:#92400E;border:0;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700">👥 Add Friends</button><input type=file id=commPhoto hidden accept=image/*>';t.parentNode.insertBefore(d,t.nextSibling)},1000)</script>
-"""
+     FORM = """<div class="auth-wrap"><div class="card"><h1>Register</h1>
+    <form method="POST">
+    <label>Staff No.</label><input class="input" name="staff_no" required>
+    <label>Full Names</label><input class="input" name="full_names" required>
+    <label>Phone Number</label><input class="input" name="phone" required>
+    <label>Password</label><input class="input" name="password" type="password" required>
+    <button class="btn" style="margin-top:16px">Register</button></form>
+    <p class="foot">Already have an account? <a href="/login">Log in</a></p></div></div>"""
+    if request.method == "POST":
+        d = request.form or request.get_json(silent=True) or {}
+        staff_no = (d.get("staff_no") or "").strip()
+        full_names = (d.get("full_names") or "").strip()
+        phone = (d.get("phone") or "").strip()
+        pw = d.get("password") or ""
+        if not staff_no or not full_names or not phone or not pw:
+            return shell("Register", STYLE + '<div class="auth-wrap"><p style="color:red">Fill all fields.</p></div>' + FORM)
+        c = get_db()
+        if c.execute("SELECT id FROM users WHERE staff_no=?", (staff_no,)).fetchone():
+            c.close()
+            return shell("Register", STYLE + '<div class="auth-wrap"><p style="color:red">Staff No. already registered.</p></div>' + FORM)
+        c.execute("INSERT INTO users (staff_no, full_names, email, password, role, phone) VALUES (?,?,?,?,?,?)", (staff_no, full_names, staff_no + "@lonma.local", generate_password_hash(pw), "Member", phone))
+        c.commit(); c.close()
+        return redirect('/login')
+    return shell("Register", STYLE + FORM)
 
-@app.api_route("/",methods=["GET","HEAD"])
-def home(): return HTMLResponse(HTML)
-@app.get("/logo.png")
-def logo():
-    for f in ["logo.png","static/logo.png","./logo.png","images/logo.png"]:
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        d = request.form or request.get_json(silent=True) or {}
+        staff_no = (d.get("staff_no") or "").strip(); pw = d.get("password") or ""
+        c = get_db(); u = c.execute("SELECT * FROM users WHERE staff_no=?", (staff_no,)).fetchone(); c.close()
+        if u and check_password_hash(u["password"], pw):
+            return jsonify({"ok": True, "name": u["full_names"], "staff_no": u["staff_no"], "role": u["role"] or "Member"})
+        return jsonify({"ok": False, "error": "Invalid Staff No. or password"}), 401
+    body = '''<div class="eyebrow">Welcome Back</div><h1>Login</h1><div class="card"><label>Staff No.</label><input class="input" id="staff_no"><div style="margin-top:12px"><label>Password</label><input class="input" id="pw" type="password"></div><button class="btn" onclick="doLogin()" style="margin-top:16px">Login</button><p id="st"></p><p class="foot">No account? <a href="/register">Register</a></p></div><script>async function doLogin(){let r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staff_no:document.getElementById('staff_no').value,password:document.getElementById('pw').value})});let j=await r.json();if(j.ok){localStorage.setItem('fig_name',j.name);localStorage.setItem('fig_user',j.staff_no);location.href='/'}else{document.getElementById('st').textContent=j.error}}</script>'''
+    return shell("Login", body)
         if os.path.exists(f): return FileResponse(f)
     return HTMLResponse("",200)
 
